@@ -1,10 +1,26 @@
-%% RSKtools for Matlab processing RBR data
+%% Post-processing RBR data with RSKtools
 % RSKtools v3.4.1;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2020-04-09
+% 2020-05-11
 
 %% Introduction
+% |RSKtools| is RBR's open source Matlab toolbox for reading,
+% visualizing, and post-processing RBR logger data. It provides
+% high-speed access to large RSK data files. Users may plot data as a
+% time series or as depth profiles using tailored plotting
+% utilities. Time-depth heat maps can be plotted easily to visualize
+% transects or moored profiler data. A full suite of data
+% post-processing functions, such as functions to match sensor time
+% constants and bin average, are available to enhance data
+% quality. RBR is continually expanding RSKtools, and we value
+% feedback from users so that we can make it better.
+%
+% Review 
+% <http://rbr-global.com/wp-content/uploads/2019/07/Standard.pdf
+% RSKtools Getting Started> for an introduction on how to load RBR
+% data into Matlab from RSK files, make plots, and access the data.
+%
 % RSKtools includes a series of functions to post-process RBR logger
 % data. Below we show how to implement some common processing steps to
 % obtain the highest quality data possible.
@@ -14,11 +30,6 @@
 % using the Matlab commands |doc| and |help|.  For example, to open
 % the help page for |RSKsmooth|, type: |doc RSKsmooth| at the Matlab
 % command prompt.
-%
-% Review 
-% <http://rbr-global.com/wp-content/uploads/2019/07/Standard.pdf
-% RSKtools Getting Started> for an introduction on how to load RBR
-% data into Matlab from RSK files, make plots, and access the data.
 
 %% Example processing sequence
 
