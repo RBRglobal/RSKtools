@@ -17,7 +17,7 @@
 % feedback from users so that we can make it better.
 %
 % Review 
-% <http://rbr-global.com/wp-content/uploads/2019/07/Standard.pdf
+% <https://rbr-global.com/wp-content/uploads/2020/02/Standard.pdf
 % RSKtools Getting Started> for an introduction on how to load RBR
 % data into Matlab from RSK files, make plots, and access the data.
 %
@@ -32,10 +32,12 @@
 % command prompt.
 
 %% Example processing sequence
-
 % First, while in the RSKtools/QuickStart directory, open a connection
 % to the RSK logger database file:
 rsk = RSKopen('../sample.rsk');
+
+% print a list of all the channels in the rsk file
+RSKprintchannels(rsk)
 
 % read the upcast from profiles 1 - 20
 rsk = RSKreadprofiles(rsk, 'profile', 1:20, 'direction', 'up');
@@ -48,58 +50,53 @@ RSKplotprofiles(rsk,'profile',[1 10 20],...
 %% Derive sea pressure from total pressure
 % We suggest deriving sea pressure first, especially when an
 % atmospheric pressure other than the nominal value of 10.1325 dbar is
-% desired.  Functions that require sea pressure, such as
-% |RSKderivedepth|, will always use the nominal value if a custom
-% value is not specified at this stage.  In this example we'll
-% take atmospheric pressure to be 10 dbar.
+% desired.  In this example we'll take atmospheric pressure to be 10
+% dbar.
 rsk = RSKderiveseapressure(rsk,'patm',10);
 
 % Keep a copy of the raw data to compare with the processed data.
 raw = rsk;
-raw = RSKderivesalinity(raw);
 
 
 %% Correct for A2D zero-order hold
 % The analog-to-digital (A2D) converter on RBR instruments must
 % recalibrate periodically.  In the time it takes for the calibration
-% to finish, one or more samples are missed.  The onboard firmware
-% fills the missed scan with the same data measured during the
-% previous scan, a technique called a zero-order hold.
+% to finish, one or more samples are missed.  The instrument firmware
+% fills the missed sample with the same data measured during the
+% previous sample, a technique called a zero-order hold.
 %
-% The function identifies zero-hold points by looking for where
-% consecutive differences for each channel are equal to zero, and
-% replaces these samples with a NaN or an interpolated value. See
-% <https://docs.rbr-global.com/rsktools RSKtools on-line user manual>
-% for further information.
-
+% |RSKcorrecthold| identifies zero-hold points by finding where
+% consecutive differences of each channel are equal to zero, and then
+% replaces these samples with a NaN or an interpolated value. See the
+% <https://docs.rbr-global.com/rsktools/process/post-processors/rskcorrecthold-m
+% RSKtools on-line user manual> for further information.
 rsk = RSKcorrecthold(rsk,'action','interp'); 
 
 
 %% Low-pass filtering
 % Low-pass filtering is commonly used to reduce noise and to match
-% sensor time constants.  Applying a low pass filter to temperature
-% and conductivity smooths high frequency variability and compensates
-% for differences in sensor time constants.  Users may also wish to
-% smooth other channels to reduce noise (e.g., optical channels such
-% as chlorophyll).
+% sensor time constants, typically for temperature and conductivity.
+% Users may also wish to smooth other channels to reduce noise (e.g.,
+% optical channels such as chlorophyll-a or turbidity).
 %
 % Most RBR instruments designed for profiling (branded as _|fast_) are
 % equipped with thermistors that have a time constant of 100 msec,
-% which is slower than the conductivity cell.  When the time constants
-% are different, salinity will contain spikes at strong gradients.
-% The solution is to "slow down" the conductivity sensor to match the
-% thermistor.  In this example data set, the logger sampled at 6 Hz
-% (found using |readsamplingperiod(rsk)|), so a 5 sample running
-% average provides more than sufficient smoothing, and also reduces
-% noise.
+% which is "slower" than the conductivity cell.  When the time
+% constants are different, salinity will contain spikes at strong
+% gradients.  One solution is to "slow down" the conductivity sensor
+% to match the thermistor.  In this example dataset, the logger
+% sampled at 6 Hz (found using |readsamplingperiod(rsk)|), so a 5
+% sample running average provides more than sufficient smoothing to
+% match the time response of the conductivity to temperature.
 %
-% Note: All functions that alter the data have an optional input
-% called |'visualize'| that, when activated, plots data before and
-% after applying the function.  Users specify which profile(s) to
+% Note: All functions that alter existing channels have an optional
+% input called |'visualize'| that, when activated, plots data before
+% and after applying the function.  Users specify which profile(s) to
 % visualize.
-
-rsk = RSKsmooth(rsk,'channel',{'temperature','conductivity'}, 'windowLength', 5);
-rsk = RSKsmooth(rsk,'channel','chlorophyll', 'windowLength', 9, 'visualize', 10);
+rsk = RSKsmooth(rsk,'channel',{'temperature','conductivity'},...
+                'windowLength', 5);
+rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
+                'visualize', 10);
 
 
 %% Alignment of conductivity and temperature 
@@ -107,11 +104,13 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll', 'windowLength', 9, 'visualize', 10)
 % to account for the fact these sensors are not always co-located on
 % the logger.  The implication is that, under dynamic conditions
 % (e.g., profiling), the sensors are measuring a slightly different
-% parcel of water at any instant.  
+% parcel of water at any instant.
 %
 % Sensors with long time constants introduce a time lag to the data.
-% Dissolved oxygen sensors often have a long time constant, and this
-% can be fixed to some degree by shifting the data in time.
+% For example, dissolved oxygen sensors often have a long time
+% constant, which delays the measurement relative to the true value.
+% This can be fixed to some degree by advancing the sensor data in
+% time.
 %
 % When temperature and conductivity are misaligned, salinity will
 % contain spikes at sharp interfaces and a bias in continuously
@@ -123,7 +122,7 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll', 'windowLength', 9, 'visualize', 10)
 % instantaneous measurement, and does not need to be lagged with
 % respect to time.  The most important consideration is the relative
 % timing of conductivity and temperature.  Therefore, in this example,
-% we align conductivity to temperature by shifting conductivity in
+% we align temperature to conductivity by shifting temperature in
 % time.
 %
 % The classic approach to determine the optimal lag is to compute and
@@ -133,12 +132,26 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll', 'windowLength', 9, 'visualize', 10)
 % |RSKcalculateCTlag| that estimates the optimal lag between
 % conductivity and temperature by minimizing salinity spiking. We
 % currently suggest using both approaches to check for consistency.
-% See the |RSKcalculateCTlag| help page for more information.  Typical
-% lag values are 0, +1, or +2 samples for a 6 Hz instrument (about
-% +0.2 sec).
+% See the |RSKcalculateCTlag| help page for more information.  
+%
+% As a rough guide, temperature from a CTD equipped with the red
+% combined CT cell and a fast thermistor typically require a small
+% temperature lag correction of about 0.04 s.  Temperature from a CTD
+% equipped with a black seperate conductivity cell (with the
+% thermistor on the sensor endcap) typically requires a temperature
+% lag correction of about 0.1 s to 0.2 s (1 or 2 samples at 6 Hz).
+%
+lag = RSKcalculateCTlag(rsk,'seapressurerange',[1 3]);
+lag = -lag; % to advance temperature
+lag = median(lag); % select best lag for consistency among profiles
+rsk = RSKalignchannel(rsk,'channel','temperature','lag',lag);
 
-lag = RSKcalculateCTlag(rsk);
-rsk = RSKalignchannel(rsk,'channel','conductivity','lag',lag);
+%%
+% Users wishing to learn more about dynamic sensor corrections and RBR
+% CTDs are encouraged to watch a special RBR webinar on dynamic errors
+% from May 2020 (<https://youtu.be/uJXh5wV_2NE Youtube> and
+% <https://rbr-global.com/wp-content/uploads/2020/05/6.-2020-05-06-RBR-Webinar-CTD-Dyn.-Corr.pdf
+% PDF>).
 
 
 %% Remove loops
@@ -166,13 +179,24 @@ rsk = RSKderivevelocity(rsk);
 rsk = RSKremoveloops(rsk,'threshold',0.3,'visualize',7);
 
 
-%% Derive Practical Salinity
-% RSKtools includes a convenience function to derive Practical
-% Salinity using the TEOS-10 GSW function |gsw_SP_from_C|.  The
-% TEOS-10 GSW Matlab toolbox is freely available from
+%% Derived variables
+% RSKtools includes a few convenience functions to derive common
+% oceanographic variables.  For example, |RSKderivesalinity| computes
+% Practical Salinity using the TEOS-10 GSW function |gsw_SP_from_C|.
+% The TEOS-10 GSW Matlab toolbox is freely available from
 % <http://www.teos-10.org/software.htm>.  The result is stored in the
 % data table along with other measured and derived channels.
 rsk = RSKderivesalinity(rsk);
+rsk = RSKderivesigma(rsk);
+
+raw = RSKderivesalinity(raw);
+raw = RSKderivesigma(raw);
+
+%%
+% Note that users also have the choice to use the SeaWater toolbox, as
+% well.  Please read the |RSKsettings| page of the
+% <https://docs.rbr-global.com/rsktools/other/rsksettings-m RSKtools
+% on-line user manual> for more information.
 
 %% Bin average all channels by sea pressure
 % Bin averaging reduces sensor noise and ensures that each profile is
@@ -193,14 +217,15 @@ set(h(1:2:end),'marker','o','markerfacecolor','c')
 % a few example profiles.  Processed data are represented with thicker
 % lines.
 figure
-channel = {'salinity','temperature','chlorophyll'};
+channel = {'temperature','salinity','density anomaly','chlorophyll'};
 profile  = [3 10 20];
-h1 = RSKplotprofiles(raw,'profile',profile,'channel',channel);
+[h1,ax] = RSKplotprofiles(raw,'profile',profile,'channel',channel);
 h2 = RSKplotprofiles(rsk,'profile',profile,'channel',channel);
 set(h2,'linewidth',3,'marker','o','markerfacecolor','w')
-ax = findobj(gcf,'type','axes');
-set(ax(1),'xlim',[-2 80])
-set(ax(3),'xlim',[30 34])
+set(ax(1),'xlim',[7 15])
+set(ax(2),'xlim',[30 34])
+set(ax(3),'xlim',[22 26])
+set(ax(4),'xlim',[-2 80])
 set(ax,'ylim',[0 6.5])
 
 
@@ -208,14 +233,15 @@ set(ax,'ylim',[0 6.5])
 % |RSKimages| generates a time/depth heat-map of a channel. The x-axis
 % is time; the y-axis is a reference channel (default is sea
 % pressure).  All of the profiles must be evaluated on the same
-% reference channel levels, which is accomplished with
+% reference channel grid, which is accomplished with
 % |RSKbinaverage|. The function supports customisable rendering to
 % determine the length of gap shown on the plot. For more details, see
-% <https://docs.rbr-global.com/rsktools RSKtools on-line user manual>
+% <https://docs.rbr-global.com/rsktools/view/rskimages-m RSKtools
+% on-line user manual>
 
 figure
-RSKimages(rsk,'channel','chlorophyll','direction','up'); 
-
+set(gcf,'position',get(gcf,'position')+ [0 0 0 400])
+RSKimages(rsk,'channel',{'temperature','salinity','density anomaly','chlorophyll'},'direction','up'); 
 
 %% Add station data
 % |RSKaddstationdata| appends station data to the profile data
@@ -256,8 +282,11 @@ disp(rsk.data(4))
 % the downcast or upcast, respectively. Users can select which
 % channels and profiles are written, the output directory, and also
 % specify comments to be placed after the metadata in the file header.
-%
-% |RSK2CSV(rsk,'channel',{'Conductivity','Pressure','Dissolved O2'},...
+
+RSKprintchannels(rsk)
+
+%%
+% |RSK2CSV(rsk,'channel',{'Depth','Temperature','Salinity','Dissolved O2'},...
 %              'profile', 1:3 ,'comment','Hey Jude');|
 %
 % RSKtools also has export functions to write Ocean Data View files,
