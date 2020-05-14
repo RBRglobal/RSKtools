@@ -47,6 +47,34 @@ RSKplotprofiles(rsk,'profile',[1 10 20],...
     'channel',{'temperature','conductivity','chlorophyll'});
 
 
+%% Add station data
+% |RSKaddstationdata| appends station data to the profile data
+% structure.  The allowable fields are: latitude, longitude, station,
+% cruise, vessel, depth, date, weather, crew, comment and
+% description. The function is vectorized, which allows multiple
+% station data inputs for multiple profiles. When there is only one
+% station data input specified for multiple profiles, all profiles 
+% will be assigned with the same value.
+%
+% Station data is written into both the CSV and ODV file headers
+% when the data is exported with |RSK2CSV| and |RSK2ODV|.
+
+% apply the same station data to each profile
+rsk = RSKaddstationdata(rsk,'latitude',45,'longitude',-25,...
+                         'station',{'SK1'},'vessel',{'R/V RBR'},...
+                         'cruise',{'Skootamatta Lake 1'});
+
+% or use vectorized inputs
+rsk = RSKaddstationdata(rsk,'profile',4:6,'station',{'S1','S2','S3'},...
+                         'latitude',[45,44,46],...
+                         'longitude',[-25,-24,-23],...
+                         'comment','RSKtools demo');
+
+%% 
+% To view the station data in the 4th profile:
+disp(rsk.data(4))
+
+
 %% Derive sea pressure from total pressure
 % We suggest deriving sea pressure first, especially when an
 % atmospheric pressure other than the nominal value of 10.1325 dbar is
@@ -236,33 +264,6 @@ set(ax,'ylim',[0 6.5])
 
 figure
 RSKimages(rsk,'channel',{'temperature','salinity','density anomaly','chlorophyll'},'direction','up'); 
-
-%% Add station data
-% |RSKaddstationdata| appends station data to the profile data
-% structure.  The allowable fields are: latitude, longitude, station,
-% cruise, vessel, depth, date, weather, crew, comment and
-% description. The function is vectorized, which allows multiple
-% station data inputs for multiple profiles. When there is only one
-% station data input specified for multiple profiles, all profiles 
-% will be assigned with the same value.
-%
-% Station data is written into both the CSV and ODV file headers
-% when the data is exported with |RSK2CSV| and |RSK2ODV|.
-
-% apply the same station data to each profile
-rsk = RSKaddstationdata(rsk,'latitude',45,'longitude',-25,...
-                         'station',{'SK1'},'vessel',{'R/V RBR'},...
-                         'cruise',{'Skootamatta Lake 1'});
-
-% or use vectorized inputs
-rsk = RSKaddstationdata(rsk,'profile',4:6,'station',{'S1','S2','S3'},...
-                         'latitude',[45,44,46],...
-                         'longitude',[-25,-24,-23],...
-                         'comment','RSKtools demo');
-
-%% 
-% To view the station data in the 4th profile:
-disp(rsk.data(4))
 
 
 %% Export logger data to CSV files
