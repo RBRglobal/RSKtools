@@ -87,7 +87,8 @@ rsk = RSKcorrecthold(rsk,'action','interp');
 % to match the thermistor.  In this example dataset, the logger
 % sampled at 6 Hz (found using |readsamplingperiod(rsk)|), so a 5
 % sample running average provides more than sufficient smoothing to
-% match the time response of the conductivity to temperature.
+% match the time response of the conductivity sensor to the
+% thermistor.
 %
 % Note: All functions that alter existing channels have an optional
 % input called |'visualize'| that, when activated, plots data before
@@ -100,30 +101,23 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
 
 
 %% Alignment of conductivity and temperature 
-% Conductivity, temperature, and pressure need to be aligned in time
-% to account for the fact these sensors are not always co-located on
-% the logger.  The implication is that, under dynamic conditions
-% (e.g., profiling), the sensors are measuring a slightly different
-% parcel of water at any instant.
+% Conductivity and temperature often need to be aligned in time to
+% account for the fact these sensors are not always co-located on the
+% logger.  The implication is that, under dynamic conditions (e.g.,
+% profiling), the sensors are measuring a slightly different parcel of
+% water at any instant.
 %
-% Sensors with long time constants introduce a time lag to the data.
-% For example, dissolved oxygen sensors often have a long time
-% constant, which delays the measurement relative to the true value.
-% This can be fixed to some degree by advancing the sensor data in
-% time.
+% Furthermore, sensors with long time constants introduce a time lag
+% to the data.  For example, dissolved oxygen sensors often have a
+% long time constant, and this delays the measurement relative to the
+% true value.  This can be fixed to some degree by advancing the
+% sensor data in time.
 %
 % When temperature and conductivity are misaligned, salinity will
 % contain spikes at sharp interfaces and a bias in continuously
 % stratified environments.  Properly aligning the sensors, together
 % with matching the time response, will minimize salinity spiking and
 % bias.
-%
-% In the case of RBR instruments, pressure is effectively an
-% instantaneous measurement, and does not need to be lagged with
-% respect to time.  The most important consideration is the relative
-% timing of conductivity and temperature.  Therefore, in this example,
-% we align temperature to conductivity by shifting temperature in
-% time.
 %
 % The classic approach to determine the optimal lag is to compute and
 % plot salinity for a range of lags, and choose the lag (often by eye)
@@ -132,16 +126,17 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
 % |RSKcalculateCTlag| that estimates the optimal lag between
 % conductivity and temperature by minimizing salinity spiking. We
 % currently suggest using both approaches to check for consistency.
-% See the |RSKcalculateCTlag| help page for more information.  
+% See the |RSKcalculateCTlag| help page for more information.
 %
 % As a rough guide, temperature from a CTD equipped with the red
 % combined CT cell and a fast thermistor typically require a small
 % temperature lag correction of about 0.04 s.  Temperature from a CTD
-% equipped with a black seperate conductivity cell (with the
+% equipped with a cylindrical black conductivity cell (with the
 % thermistor on the sensor endcap) typically requires a temperature
 % lag correction of about 0.1 s to 0.2 s (1 or 2 samples at 6 Hz).
-%
-lag = RSKcalculateCTlag(rsk,'seapressurerange',[1 3]);
+
+% required shift of C relative to T for each profile
+lag = RSKcalculateCTlag(rsk,'seapressurerange',[1 3]); 
 lag = -lag; % to advance temperature
 lag = median(lag); % select best lag for consistency among profiles
 rsk = RSKalignchannel(rsk,'channel','temperature','lag',lag);
@@ -155,8 +150,8 @@ rsk = RSKalignchannel(rsk,'channel','temperature','lag',lag);
 
 
 %% Remove loops
-% Profiling in rough seas can cause the CTD profiling rate to vary,
-% and even change sign (i.e., the CTD momentarily changes direction).
+% Working in rough seas can cause the CTD profiling rate to vary, and
+% even change sign (i.e., the CTD momentarily changes direction).
 % When this happens, the CTD effectively samples its own wake,
 % degrading the quality of the profile in regions of strong
 % gradients. The measurements taken when the instrument is profiling
@@ -166,9 +161,9 @@ rsk = RSKalignchannel(rsk,'channel','temperature','lag',lag);
 % and 2) when the pressure reverses (the CTD "loops").  Before using
 % |RSKremoveloops|, use |RSKderivedepth| to calculate depth from sea
 % pressure, and then use |RSKderivevelocity| to calculate profiling
-% rate.  
+% rate.
 %
-% In the example data set, good data is collected on the _upcast_.
+% In the example dataset, good data is collected on the _upcast_.
 % |RSKremoveloops|, when applied to this data, removes data when the
 % instrument profiled slowly near the surface.
 
@@ -240,7 +235,6 @@ set(ax,'ylim',[0 6.5])
 % on-line user manual>
 
 figure
-set(gcf,'position',get(gcf,'position')+ [0 0 0 400])
 RSKimages(rsk,'channel',{'temperature','salinity','density anomaly','chlorophyll'},'direction','up'); 
 
 %% Add station data
@@ -274,14 +268,15 @@ disp(rsk.data(4))
 %% Export logger data to CSV files
 % |RSK2CSV| writes logger data and metadata to one or more CSV files.
 % The CSV files contain a header with important logger metadata,
-% station metadata (if it exists), and a row of variable names and
-% units above each column of channel data. If the data has been parsed
-% into profiles, then one file will be written for each profile and an
-% extra column called 'cast_direction' will be included.  The column
-% will contain 'd' or 'u' to indicate whether the sample is part of
-% the downcast or upcast, respectively. Users can select which
-% channels and profiles are written, the output directory, and also
-% specify comments to be placed after the metadata in the file header.
+% station metadata (if it exists), a record of the processing steps
+% made by RSKtools, and a row of variable names and units above each
+% column of channel data. If the data has been parsed into profiles,
+% then one file will be written for each profile and an extra column
+% called 'cast_direction' will be included.  The column will contain
+% 'd' or 'u' to indicate whether the sample is part of the downcast or
+% upcast, respectively. Users can select which channels and profiles
+% to write, the output directory, and also specify additional comments
+% to be placed after the metadata in the file header.
 
 RSKprintchannels(rsk)
 
