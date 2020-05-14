@@ -215,6 +215,10 @@ rsk = RSKderivesigma(rsk);
 raw = RSKderivesalinity(raw);
 raw = RSKderivesigma(raw);
 
+% print a list of channels in the rsk file
+RSKprintchannels(rsk)
+
+
 %%
 % Note that users also have the choice to use the SeaWater toolbox, as
 % well.  Please read the |RSKsettings| page of the
@@ -279,10 +283,9 @@ RSKimages(rsk,'channel',{'temperature','salinity','density anomaly','chlorophyll
 % to write, the output directory, and also specify additional comments
 % to be placed after the metadata in the file header.
 
-RSKprintchannels(rsk)
 
 %%
-% |RSK2CSV(rsk,'channel',{'Depth','Temperature','Salinity','Dissolved O2'},...
+% |RSK2CSV(rsk,'channel',{'Depth','Temperature','Salinity','Dissolved O2'},
 %              'profile', 1:3 ,'comment','Hey Jude');|
 %
 % RSKtools also has export functions to write Ocean Data View files,
