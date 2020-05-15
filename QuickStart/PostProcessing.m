@@ -17,7 +17,7 @@
 % feedback from users so that we can make it better.
 %
 % Review 
-% <https://rbr-global.com/wp-content/uploads/2020/02/Standard.pdf
+% <https://rbr-global.com/wp-content/uploads/2020/05/Getting_Started.pdf
 % RSKtools Getting Started> for an introduction on how to load RBR
 % data into Matlab from RSK files, make plots, and access the data.
 %
@@ -315,7 +315,7 @@ caxis(ax_hdl(3),[0 10])
 % manual> for detailed RSKtools function documentation.
 %
 % * the
-% <http://rbr-global.com/wp-content/uploads/2020/02/Standard.pdf
+% <http://rbr-global.com/wp-content/uploads/2020/05/Getting_Started.pdf
 % RSKtools Getting Started> for an introduction on how to load RBR
 % data into Matlab from RSK files, make plots, and access the data.
 
