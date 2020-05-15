@@ -2,7 +2,7 @@
 % RSKtools v3.4.1;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2020-05-11
+% 2020-05-15
 
 %% Introduction
 % |RSKtools| is RBR's open source Matlab toolbox for reading,
@@ -25,13 +25,13 @@
 % data. Below we show how to implement some common processing steps to
 % obtain the highest quality data possible.
 %
-% All post-processing functions are customisable with name-value pair
+% All post-processing functions are customizable with name-value pair
 % input arguments.  Documentation for each function can be accessed
 % using the Matlab commands |doc| and |help|.  For example, to open
 % the help page for |RSKsmooth|, type: |doc RSKsmooth| at the Matlab
 % command prompt.
 
-%% Example processing sequence
+%% Open the data, print the channel names, and plot a few profiles
 % First, while in the RSKtools/QuickStart directory, open a connection
 % to the RSK logger database file:
 rsk = RSKopen('../sample.rsk');
@@ -82,7 +82,17 @@ disp(rsk.data(4))
 % dbar.
 rsk = RSKderiveseapressure(rsk,'patm',10);
 
-% Keep a copy of the raw data to compare with the processed data.
+
+%% Data post-processing
+% What follows is a generic recipe for post-processing RBR CTD data.
+% It is a guideline - RBR CTDs are used in many environments, and with
+% many sensor packages, and are profiled from a variety of vessels (or
+% no vessel at all).  While the basic approach here is relevant for
+% many cases, the processing _parameters_ may not apply widely.
+
+%%
+% First, keep a copy of the raw data to compare with the processed
+% data.
 raw = rsk;
 
 
@@ -104,19 +114,18 @@ rsk = RSKcorrecthold(rsk,'action','interp');
 %% Low-pass filtering
 % Low-pass filtering is commonly used to reduce noise and to match
 % sensor time constants, typically for temperature and conductivity.
-% Users may also wish to smooth other channels to reduce noise (e.g.,
-% optical channels such as chlorophyll-a or turbidity).
+% Users may also wish to filter other channels to simply reduce noise
+% (e.g., optical channels such as chlorophyll-a or turbidity).
 %
-% Most RBR instruments designed for profiling (branded as _|fast_) are
-% equipped with thermistors that have a time constant of 100 msec,
-% which is "slower" than the conductivity cell.  When the time
-% constants are different, salinity will contain spikes at strong
-% gradients.  One solution is to "slow down" the conductivity sensor
-% to match the thermistor.  In this example dataset, the logger
-% sampled at 6 Hz (found using |readsamplingperiod(rsk)|), so a 5
-% sample running average provides more than sufficient smoothing to
-% match the time response of the conductivity sensor to the
-% thermistor.
+% Most RBR instruments designed for profiling are equipped with
+% thermistors that have a time constant of 100 ms, which is "slower"
+% than the conductivity cell.  When the time constants are different,
+% salinity will contain spikes at strong gradients.  One solution is
+% to "slow down" the conductivity sensor to match the thermistor.  In
+% this example dataset, the logger sampled at 6 Hz (found using
+% |readsamplingperiod(rsk)|), so a 5 sample running average provides
+% more than sufficient smoothing to match the time response of the
+% conductivity sensor to the thermistor.
 %
 % Note: All functions that alter existing channels have an optional
 % input called |'visualize'| that, when activated, plots data before
@@ -147,9 +156,10 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
 % with matching the time response, will minimize salinity spiking and
 % bias.
 %
-% The classic approach to determine the optimal lag is to compute and
+% A common approach to determine the optimal lag is to compute and
 % plot salinity for a range of lags, and choose the lag (often by eye)
 % with the smallest salinity spikes at sharp temperature interfaces.
+% 
 % As an alternative approach, RSKtools includes a function called
 % |RSKcalculateCTlag| that estimates the optimal lag between
 % conductivity and temperature by minimizing salinity spiking. We
@@ -157,11 +167,12 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
 % See the |RSKcalculateCTlag| help page for more information.
 %
 % As a rough guide, temperature from a CTD equipped with the red
-% combined CT cell and a fast thermistor typically require a small
-% temperature lag correction of about 0.04 s.  Temperature from a CTD
-% equipped with a cylindrical black conductivity cell (with the
-% thermistor on the sensor endcap) typically requires a temperature
-% lag correction of about 0.1 s to 0.2 s (1 or 2 samples at 6 Hz).
+% combined CT cell and a fast thermistor typically requires only a
+% very small time advance (perhaps tens of milliseconds).  Temperature
+% from a CTD equipped with a cylindrical black conductivity cell (with
+% the thermistor on the sensor endcap) typically requires a
+% temperature lag correction of about 0.1 s to 0.3 s (1 or 2 samples
+% at 6 Hz).
 
 % required shift of C relative to T for each profile
 lag = RSKcalculateCTlag(rsk,'seapressurerange',[1 3]); 
@@ -261,13 +272,14 @@ set(ax,'ylim',[0 6.5])
 % is time; the y-axis is a reference channel (default is sea
 % pressure).  All of the profiles must be evaluated on the same
 % reference channel grid, which is accomplished with
-% |RSKbinaverage|. The function supports customisable rendering to
+% |RSKbinaverage|. The function supports customizable rendering to
 % determine the length of gap shown on the plot. For more details, see
 % <https://docs.rbr-global.com/rsktools/view/rskimages-m RSKtools
 % on-line user manual>
 
 figure
-RSKimages(rsk,'channel',{'temperature','salinity','density anomaly','chlorophyll'},'direction','up'); 
+[im_hdl,ax_hdl] = RSKimages(rsk,'channel',{'temperature','salinity','turbidity','chlorophyll'},'direction','up'); 
+caxis(ax_hdl(3),[0 10])
 
 
 %% Export logger data to CSV files
