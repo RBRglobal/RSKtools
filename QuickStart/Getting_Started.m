@@ -1,8 +1,8 @@
-%% RSKtools for Matlab(R) access to RBR data
+%% Getting Started with RSKtools
 % RSKtools v3.4.1;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2020-05-11
+% 2020-05-15
 
 %% Introduction 
 % |RSKtools| is RBR's open source Matlab toolbox for reading,
@@ -45,7 +45,7 @@ disp(rsk)
 % Nearly all of the fields in |rsk| are not directly useful to users;
 % instead they are accessed by RSKtools functions.
 
-%% Reading logger channel data
+%% Reading data from the rsk file
 % To read data from the instrument, use the |RSKreaddata| function.
 % RSKreaddata will read the full dataset by default.  Because RSK
 % files can store a large amount of data, it may be preferable to read
@@ -147,7 +147,7 @@ rsk = RSKderivesalinity(rsk);
 % data was organized as profiles, then it can be easily plotted with
 % |RSKplotprofiles|.  For example, to plot the upcasts of
 % temperature, salinity, and chlorophyll, from this example, run:
-handles = RSKplotprofiles(rsk, 'channel', {'temperature','salinity','chlorophyll'}, 'direction', 'up');
+[l_hdls,ax_hdls] = RSKplotprofiles(rsk, 'channel', {'temperature','salinity','chlorophyll'},'direction', 'up');
 
 
 %% Customising plots
@@ -155,12 +155,13 @@ handles = RSKplotprofiles(rsk, 'channel', {'temperature','salinity','chlorophyll
 % the axes and line objects.  For example, the line handles are stored
 % in a matrix containing a column for each channel subplot and a row
 % for each profile.
-disp(handles)
+disp(l_hdls)
 
 %% 
 % To increase the line width of the first profile in all subplots,
 % run:
-set(handles(1,:),'linewidth',3);
+
+set(l_hdls(1,:),'linewidth',3);
 
 
 %% Accessing individual channels and profiles
@@ -204,7 +205,7 @@ o2          = rsk.data(profind).values(:,o2col);
 % command:
 %%
 % 
-%   publish('Standard.m');
+%   publish('Getting_Started.m');
 
 %%
 % See |help publish| for more document export options.
