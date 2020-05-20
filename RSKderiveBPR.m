@@ -85,12 +85,12 @@ castidx = getdataindex(RSK);
 for ndx = castidx
     temperature_period = RSK.data(ndx).values(:,TempPeriCol);
     pressure_period = RSK.data(ndx).values(:,PresPeriCol);
-    [temperature, pressure] = BPRderive(temperature_period, pressure_period, u0, y1, y2, y3, c1, c2, c3, d1, d2, t1, t2, t3, t4, t5);
+    [temperature, pressure] = BPRderive(temperature_period, pressure_period, coeffs);
     RSK.data(ndx).values(:,BPRPrescol) = pressure;
     RSK.data(ndx).values(:,BPRTempcol) = temperature;
 end
 
-logentry = ('BPR temperature and pressure were derived from period data.');
+logentry = ('BPR temperature and pressure derived from period data.');
 RSK = RSKappendtolog(RSK, logentry);
 
     %% Nested Functions
