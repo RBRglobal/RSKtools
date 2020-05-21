@@ -42,7 +42,7 @@ function [RSK] = RSKderiveBPR(RSK)
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
-parse(p, RSK, varargin{:})
+parse(p, RSK)
 
 RSK = p.Results.RSK;
 
@@ -119,14 +119,16 @@ for k=1:length(PresPeriCol),
     RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units);
     RSK = addchannelmetadata(RSK,temp_short_name,temp_long_name,temp_units);
     
-    [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {'BPR pressure','BPR temperature'});
-
+    [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {pres_long_name,temp_long_name});
     
-    temperature_period = RSK.data.values(:,TempPeriCol);
-    pressure_period = RSK.data.values(:,PresPeriCol);
+    % extract measured period arrays for T and P
+    temperature_period = RSK.data.values(:,TempPeriCol(k));
+    pressure_period = RSK.data.values(:,PresPeriCol(k));
     
+    % derive T and P with periods and cal coefficients
     [temperature, pressure] = BPRderive(temperature_period, pressure_period, coeffs);
     
+    % insert temperature and pressure into data table
     RSK.data.values(:,BPRPrescol) = pressure;
     RSK.data.values(:,BPRTempcol) = temperature;
 
@@ -137,9 +139,12 @@ end
 logentry = ('BPR temperature and pressure derived from period data.');
 RSK = RSKappendtolog(RSK, logentry);
 
+
     %% Nested Functions
     function [temperature, pressure] = BPRderive(temperature_period, pressure_period,coeffs)
-    % Equations for deriving BPR temperature and pressure, period unit convert from picoseconds to microseconds (/1e6)
+    
+    % Equations for deriving BPR temperature and pressure, 
+    % period unit convert from picoseconds to microseconds (/1e6)
     
     u0 = coeffs.u0;
     y1 = coeffs.y1;
