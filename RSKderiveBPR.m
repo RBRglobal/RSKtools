@@ -6,13 +6,14 @@ function [RSK] = RSKderiveBPR(RSK)
 % Syntax:  [RSK] = RSKderiveBPR(RSK)
 % 
 % Loggers with bottom pressure recorder (BPR) channels are equipped
-% with a Paroscientific, Inc. pressure transducer. The logger records
-% the temperature and pressure output frequencies from the transducer.
-% RSK files of type 'full' contain only the frequencies, whereas RSK
-% files of type 'EPdesktop' contain the transducer frequencies for
-% pressure and temperature, as well as the derived pressure and
-% temperature.  RSKderiveBPR derives temperature and pressure from the
-% transducer frequency channels for 'full' files.
+% with one or more Paroscientific, Inc. pressure transducers. The
+% logger records the temperature and pressure output frequencies from
+% the transducer.  When RSKtools reads an RSK file of type 'full' from
+% a BPR, only the BPR frequency measurements are read.  'EPdesktop'
+% RSK files contain the transducer frequencies for pressure and
+% temperature, as well as the derived pressure and temperature.
+% RSKderiveBPR derives temperature and pressure from the transducer
+% frequency channels for 'full' files.
 % 
 % RSKderiveBPR implements the calibration equations developed by
 % Paroscientific, Inc. to derive pressure and temperature. The
@@ -30,7 +31,7 @@ function [RSK] = RSKderiveBPR(RSK)
 %    [Required] - RSK - Structure containing the logger metadata and data
 %
 % Outputs:
-%    RSK - Structure containing the derived BPR pressure and temperature.
+%    RSK - Structure containing the derived BPR pressure and temperature
 %
 % See also: RSKderiveseapressure, RSKderivedepth.
 %
