@@ -96,7 +96,7 @@ for k=1:length(PresPeriCol),
     switch RSK.channels(TempPeriCol(k)).shortName
       case 'peri01'
         temp_short_name = 'bpr_09';
-        temp_long_name  = 'BPR temperature';
+        temp_long_name  = strcat('BPR temperature',int2str(k));
         temp_units      = '°C';
       case 'baro01'
         temp_short_name = 'baro03';
@@ -107,7 +107,7 @@ for k=1:length(PresPeriCol),
     switch RSK.channels(PresPeriCol(k)).shortName
       case 'peri00'
         pres_short_name = 'bpr_08';
-        pres_long_name  = 'BPR pressure';
+        pres_long_name  = strcat('BPR pressure',int2str(k));
         pres_units      = 'dbar';
       case 'baro00'
         pres_short_name = 'baro02';
