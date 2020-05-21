@@ -92,10 +92,33 @@ for k=1:length(PresPeriCol),
     coeffs.t4 = Pcal_table.x9;
     coeffs.t5 = Pcal_table.x10;
 
+    % define short names, long names, and units of new derived channels
+    switch RSK.channels(TempPeriCol(k)).shortName
+      case 'peri01'
+        temp_short_name = 'bpr_09';
+        temp_long_name  = 'BPR temperature';
+        temp_units      = '°C';
+      case 'baro01'
+        temp_short_name = 'baro03';
+        temp_long_name  = 'Barometer temperature';
+        temp_units      = '°C';
+    end
     
+    switch RSK.channels(PresPeriCol(k)).shortName
+      case 'peri00'
+        pres_short_name = 'bpr_08';
+        pres_long_name  = 'BPR pressure';
+        pres_units      = 'dbar';
+      case 'baro00'
+        pres_short_name = 'baro02';
+        pres_long_name  = 'Barometer pressure';
+        pres_units      = 'dbar';
+    end
     
-    RSK = addchannelmetadata(RSK, 'bpr_08', 'BPR pressure', 'dbar');
-    RSK = addchannelmetadata(RSK, 'bpr_09', 'BPR temperature', '°C');
+    % add channel metadata to RSK
+    RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units);
+    RSK = addchannelmetadata(RSK,temp_short_name,temp_long_name,temp_units);
+    
     [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {'BPR pressure','BPR temperature'});
 
 
