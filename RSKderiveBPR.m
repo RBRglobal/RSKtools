@@ -62,33 +62,70 @@ end
 
 % get indices of pressure and temperature period data recorded by Paros 
 % includes sea pressure sensors(s), and also barometer in BPR|zero
-PresPeriCol = ismember({RSK.channels.shortName},{'peri00','baro00'});
-TempPeriCol = ismember({RSK.channels.shortName},{'peri01','baro01'});
+PresPeriCol = find(ismember({RSK.channels.shortName},{'peri00','baro00'}));
+TempPeriCol = find(ismember({RSK.channels.shortName},{'peri01','baro01'}));
 
 
-
-
-if isempty(coef)
-    coeffs = getBPRcoef(RSK);
-else
-    coef = num2cell(coef);
-    [u0, y1, y2, y3, c1, c2, c3, d1, d2, t1, t2, t3, t4, t5] = deal(coef{:});
+% read calibration table
+if ~isfield(RSK,'calibrations') || ~isstruct(RSK.calibrations)
+    RSK = RSKreadcalibrations(RSK);
 end
 
 
-RSK = addchannelmetadata(RSK, 'bpr_08', 'BPR pressure', 'dbar');
-RSK = addchannelmetadata(RSK, 'bpr_09', 'BPR temperature', '°C');
-[BPRPrescol,BPRTempcol] = getchannelindex(RSK, {'BPR pressure','BPR temperature'});
+%% loop over instrumentss which require application of calibration coefficients
+% BPRderive (nested function) does both T and P for each instrument
+
+for k=1:length(PresPeriCol),
+    
+    Tcal_table = RSK.calibrations(TempPeriCol(k));
+    Pcal_table = RSK.calibrations(PresPeriCol(k));
+    
+    coeffs = struct;
+    coeffs.u0 = Tcal_table.x0;
+    coeffs.y1 = Tcal_table.x1;
+    coeffs.y2 = Tcal_table.x2;
+    coeffs.y3 = Tcal_table.x3;
+    
+    coeffs.c1 = Pcal_table.x1;
+    coeffs.c2 = Pcal_table.x2;
+    coeffs.c3 = Pcal_table.x3;
+    coeffs.d1 = Pcal_table.x4;
+    coeffs.d2 = Pcal_table.x5;
+    coeffs.t1 = Pcal_table.x6;
+    coeffs.t2 = Pcal_table.x7;
+    coeffs.t3 = Pcal_table.x8;
+    coeffs.t4 = Pcal_table.x9;
+    coeffs.t5 = Pcal_table.x10;
+
+    
+    
+    %%% start here
+    
+    if isempty(coef)
+
+    else
+        coef = num2cell(coef);
+        [u0, y1, y2, y3, c1, c2, c3, d1, d2, t1, t2, t3, t4, t5] = deal(coef{:});
+    end
 
 
-castidx = getdataindex(RSK);
-for ndx = castidx
-    temperature_period = RSK.data(ndx).values(:,TempPeriCol);
-    pressure_period = RSK.data(ndx).values(:,PresPeriCol);
-    [temperature, pressure] = BPRderive(temperature_period, pressure_period, coeffs);
-    RSK.data(ndx).values(:,BPRPrescol) = pressure;
-    RSK.data(ndx).values(:,BPRTempcol) = temperature;
+    RSK = addchannelmetadata(RSK, 'bpr_08', 'BPR pressure', 'dbar');
+    RSK = addchannelmetadata(RSK, 'bpr_09', 'BPR temperature', '°C');
+    [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {'BPR pressure','BPR temperature'});
+
+
+    castidx = getdataindex(RSK);
+    for ndx = castidx
+        temperature_period = RSK.data(ndx).values(:,TempPeriCol);
+        pressure_period = RSK.data(ndx).values(:,PresPeriCol);
+        [temperature, pressure] = BPRderive(temperature_period, pressure_period, coeffs);
+        RSK.data(ndx).values(:,BPRPrescol) = pressure;
+        RSK.data(ndx).values(:,BPRTempcol) = temperature;
+    end
+
 end
+
+
 
 logentry = ('BPR temperature and pressure derived from period data.');
 RSK = RSKappendtolog(RSK, logentry);
@@ -124,29 +161,5 @@ RSK = RSKappendtolog(RSK, logentry);
     
     end
 
-    function [coeffs] = getBPRcoef(RSK)
-
-        if ~isfield(RSK,'calibrations') || ~isstruct(RSK.calibrations)
-            RSK = RSKreadcalibrations(RSK);
-        end
-
-        PresCaliCol = find(strcmp({RSK.calibrations.equation},'deri_bprpres') == 1);
-        TempCaliCol = find(strcmp({RSK.calibrations.equation},'deri_bprtemp') == 1);
-
-        coeffs.u0 = RSK.calibrations(TempCaliCol).x0;
-        coeffs.y1 = RSK.calibrations(TempCaliCol).x1;
-        coeffs.y2 = RSK.calibrations(TempCaliCol).x2;
-        coeffs.y3 = RSK.calibrations(TempCaliCol).x3;
-        coeffs.c1 = RSK.calibrations(PresCaliCol).x1;
-        coeffs.c2 = RSK.calibrations(PresCaliCol).x2;
-        coeffs.c3 = RSK.calibrations(PresCaliCol).x3;
-        coeffs.d1 = RSK.calibrations(PresCaliCol).x4;
-        coeffs.d2 = RSK.calibrations(PresCaliCol).x5;
-        coeffs.t1 = RSK.calibrations(PresCaliCol).x6;
-        coeffs.t2 = RSK.calibrations(PresCaliCol).x7;
-        coeffs.t3 = RSK.calibrations(PresCaliCol).x8;
-        coeffs.t4 = RSK.calibrations(PresCaliCol).x9;
-        coeffs.t5 = RSK.calibrations(PresCaliCol).x10;
-    end
 
 end
