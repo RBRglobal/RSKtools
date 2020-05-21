@@ -1,9 +1,9 @@
-function [RSK] = RSKderiveBPR(RSK, varargin)
+function [RSK] = RSKderiveBPR(RSK)
 
 % RSKderiveBPR - convert bottom pressure recorder frequencies to
 % temperature and pressure using calibration coefficients.
 %
-% Syntax:  [RSK] = RSKderiveBPR(RSK, [OPTION])
+% Syntax:  [RSK] = RSKderiveBPR(RSK)
 % 
 % Loggers with bottom pressure recorder (BPR) channels are equipped
 % with a Paroscientific, Inc. pressure transducer. The logger records
@@ -15,9 +15,9 @@ function [RSK] = RSKderiveBPR(RSK, varargin)
 % transducer frequency channels for 'full' files.
 % 
 % RSKderiveBPR implements the calibration equations developed by
-% Paroscientific, Inc. to derive pressure and temperature. The function 
-% either uses input coefficients or calls RSKreadcalibrations to retrieve 
-% the calibration table if has not been read previously.
+% Paroscientific, Inc. to derive pressure and temperature. The
+% function RSKreadcalibrations to retrieve the calibration table if
+% has not been read previously.
 %
 % Note: When RSK data type is set to 'EPdesktop', Ruskin will import
 % both the original signal and the derived pressure and temperature
@@ -28,9 +28,6 @@ function [RSK] = RSKderiveBPR(RSK, varargin)
 %
 % Inputs: 
 %    [Required] - RSK - Structure containing the logger metadata and data
-%
-%    [Optional] - coef - coefficients array of 1x14 which are
-%                 [u0,y1,y2,y3,c1,c2,c3,d1,d2,t1,t2,t3,t4,t5]
 %
 % Outputs:
 %    RSK - Structure containing the derived BPR pressure and temperature.
@@ -45,11 +42,9 @@ function [RSK] = RSKderiveBPR(RSK, varargin)
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
-addParameter(p, 'coef', [], @isnumeric);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
-coef = p.Results.coef;
 
 
 checkDataField(RSK)
@@ -99,16 +94,6 @@ for k=1:length(PresPeriCol),
 
     
     
-    %%% start here
-    
-    if isempty(coef)
-
-    else
-        coef = num2cell(coef);
-        [u0, y1, y2, y3, c1, c2, c3, d1, d2, t1, t2, t3, t4, t5] = deal(coef{:});
-    end
-
-
     RSK = addchannelmetadata(RSK, 'bpr_08', 'BPR pressure', 'dbar');
     RSK = addchannelmetadata(RSK, 'bpr_09', 'BPR temperature', '°C');
     [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {'BPR pressure','BPR temperature'});
