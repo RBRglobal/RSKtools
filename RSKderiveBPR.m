@@ -121,15 +121,14 @@ for k=1:length(PresPeriCol),
     
     [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {'BPR pressure','BPR temperature'});
 
-
-    castidx = getdataindex(RSK);
-    for ndx = castidx
-        temperature_period = RSK.data(ndx).values(:,TempPeriCol);
-        pressure_period = RSK.data(ndx).values(:,PresPeriCol);
-        [temperature, pressure] = BPRderive(temperature_period, pressure_period, coeffs);
-        RSK.data(ndx).values(:,BPRPrescol) = pressure;
-        RSK.data(ndx).values(:,BPRTempcol) = temperature;
-    end
+    
+    temperature_period = RSK.data.values(:,TempPeriCol);
+    pressure_period = RSK.data.values(:,PresPeriCol);
+    
+    [temperature, pressure] = BPRderive(temperature_period, pressure_period, coeffs);
+    
+    RSK.data.values(:,BPRPrescol) = pressure;
+    RSK.data.values(:,BPRTempcol) = temperature;
 
 end
 
