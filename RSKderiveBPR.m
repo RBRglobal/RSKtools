@@ -55,26 +55,48 @@ if ~strcmp(RSK.dbInfo(end).type, 'full')
 end
 
 
-
-% get indices of pressure and temperature period data recorded by Paros 
-% includes sea pressure sensors(s), and also barometer in BPR|zero
-PresPeriCol = find(ismember({RSK.channels.shortName},{'peri00','baro00'}));
-TempPeriCol = find(ismember({RSK.channels.shortName},{'peri01','baro01'}));
-
-
 % read calibration table
 if ~isfield(RSK,'calibrations') || ~isstruct(RSK.calibrations)
     RSK = RSKreadcalibrations(RSK);
 end
 
 
-%% loop over instrumentss which require application of calibration coefficients
-% BPRderive (nested function) does both T and P for each instrument
+%% loop over sensors that require application of calibration coefficients
+% each Paros has two channels, P and T.  BPRderive (nested function)
+% does both T and P for each sensor
 
-for k=1:length(PresPeriCol),
+% channelID -> channelOrder -> calibrations
+
+% get indices of pressure and temperature period data recorded by Paros 
+% includes sea pressure sensors(s), and also barometer in BPR|zero
+PresPeriCol = find(ismember({RSK.channels.shortName},{'peri00','baro00'}));
+TempPeriCol = find(ismember({RSK.channels.shortName},{'peri01','baro01'}));
+
+RSKprintchannels(RSK)
+{RSK.channels.shortName}'
+
+
+n_paros = length(PresPeriCol);
+
+for k=1:n_paros,
     
-    Tcal_table = RSK.calibrations(TempPeriCol(k));
-    Pcal_table = RSK.calibrations(PresPeriCol(k));
+   % get channelID of P and T for the sensor we're working on
+    
+    p_channel_id = RSK.channels(PresPeriCol(k)).channelID;
+    t_channel_id = RSK.channels(TempPeriCol(k)).channelID;
+    
+    pind = find( p_channel_id == [RSK.instrumentChannels.channelID] );
+    p_channel_order = RSK.instrumentChannels(pind).channelOrder;
+    
+    tind = find( t_channel_id == [RSK.instrumentChannels.channelID] );
+    t_channel_order = RSK.instrumentChannels(tind).channelOrder;
+    
+    pind = find( p_channel_order == [RSK.calibrations.channelOrder] );
+    tind = find( t_channel_order == [RSK.calibrations.channelOrder] );
+    
+    Pcal_table = RSK.calibrations(pind);
+    Tcal_table = RSK.calibrations(tind);
+  
     
     coeffs = struct;
     coeffs.u0 = Tcal_table.x0;
