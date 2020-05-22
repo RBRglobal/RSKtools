@@ -38,7 +38,7 @@ function [RSK] = RSKderiveBPR(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-05-20
+% Last revision: 2020-05-22
 
 
 p = inputParser;
@@ -63,42 +63,24 @@ end
 
 %% loop over sensors that require application of calibration coefficients
 % each Paros has two channels, P and T.  BPRderive (nested function)
-% does both T and P for each sensor
+% computes both T and P for each sensor
 
-% channelID -> channelOrder -> calibrations
-
-% get indices of pressure and temperature period data recorded by Paros 
-% includes sea pressure sensors(s), and also barometer in BPR|zero
-PresPeriCol = find(ismember({RSK.channels.shortName},{'peri00','baro00'}));
-TempPeriCol = find(ismember({RSK.channels.shortName},{'peri01','baro01'}));
-
-RSKprintchannels(RSK)
-{RSK.channels.shortName}'
+% find Paros sensors in calibration table using the calibration equation
+paros_p = find(strcmp('deri_bprpres',{RSK.calibrations.equation}'));
+paros_t = find(strcmp('deri_bprtemp',{RSK.calibrations.equation}'));
 
 
-n_paros = length(PresPeriCol);
+n_paros = length(paros_p);
 
 for k=1:n_paros,
     
-   % get channelID of P and T for the sensor we're working on
+    % extract the calibration coefficients
+    Pcal_table = RSK.calibrations(paros_p(k));
+    Tcal_table = RSK.calibrations(paros_t(k));
     
-    p_channel_id = RSK.channels(PresPeriCol(k)).channelID;
-    t_channel_id = RSK.channels(TempPeriCol(k)).channelID;
-    
-    pind = find( p_channel_id == [RSK.instrumentChannels.channelID] );
-    p_channel_order = RSK.instrumentChannels(pind).channelOrder;
-    
-    tind = find( t_channel_id == [RSK.instrumentChannels.channelID] );
-    t_channel_order = RSK.instrumentChannels(tind).channelOrder;
-    
-    pind = find( p_channel_order == [RSK.calibrations.channelOrder] );
-    tind = find( t_channel_order == [RSK.calibrations.channelOrder] );
-    
-    Pcal_table = RSK.calibrations(pind);
-    Tcal_table = RSK.calibrations(tind);
-  
-    
+    % calibration coefficients for both T and P (required by BPRderive)
     coeffs = struct;
+
     coeffs.u0 = Tcal_table.x0;
     coeffs.y1 = Tcal_table.x1;
     coeffs.y2 = Tcal_table.x2;
@@ -114,20 +96,20 @@ for k=1:n_paros,
     coeffs.t3 = Pcal_table.x8;
     coeffs.t4 = Pcal_table.x9;
     coeffs.t5 = Pcal_table.x10;
-
-    % define short names, long names, and units of new derived channels
-    switch RSK.channels(TempPeriCol(k)).shortName
-      case 'peri01'
-        temp_short_name = 'bpr_09';
-        temp_long_name  = strcat('BPR temperature',int2str(k));
-        temp_units      = '°C';
-      case 'baro01'
-        temp_short_name = 'baro03';
-        temp_long_name  = 'Barometer temperature';
-        temp_units      = '°C';
-    end
     
-    switch RSK.channels(PresPeriCol(k)).shortName
+    % find indices into RSK.data.values using channelIDs
+    pind1 = Pcal_table.n0 == [RSK.channels.channelID];
+    pind2 = Pcal_table.n1 == [RSK.channels.channelID];
+
+    % measured periods for T and P 
+    pres_period = RSK.data.values(:,pind1);
+    temp_period = RSK.data.values(:,pind2);
+    
+    % derive T and P with periods and cal coefficients
+    [temp, pres] = BPRderive(temp_period, pres_period, coeffs);
+    
+    % define short names, long names, and units of new derived channels
+    switch RSK.channels(pind1).shortName
       case 'peri00'
         pres_short_name = 'bpr_08';
         pres_long_name  = strcat('BPR pressure',int2str(k));
@@ -137,23 +119,27 @@ for k=1:n_paros,
         pres_long_name  = 'Barometer pressure';
         pres_units      = 'dbar';
     end
-    
+
+    switch RSK.channels(pind2).shortName
+      case 'peri01'
+        temp_short_name = 'bpr_09';
+        temp_long_name  = strcat('BPR temperature',int2str(k));
+        temp_units      = '°C';
+      case 'baro01'
+        temp_short_name = 'baro03';
+        temp_long_name  = 'Barometer temperature';
+        temp_units      = '°C';
+    end
+
     % add channel metadata to RSK
     RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units);
     RSK = addchannelmetadata(RSK,temp_short_name,temp_long_name,temp_units);
     
     [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {pres_long_name,temp_long_name});
     
-    % extract measured period arrays for T and P
-    temperature_period = RSK.data.values(:,TempPeriCol(k));
-    pressure_period = RSK.data.values(:,PresPeriCol(k));
-    
-    % derive T and P with periods and cal coefficients
-    [temperature, pressure] = BPRderive(temperature_period, pressure_period, coeffs);
-    
     % insert temperature and pressure into data table
-    RSK.data.values(:,BPRPrescol) = pressure;
-    RSK.data.values(:,BPRTempcol) = temperature;
+    RSK.data.values(:,BPRPrescol) = pres;
+    RSK.data.values(:,BPRTempcol) = temp;
 
 end
 
@@ -164,7 +150,7 @@ RSK = RSKappendtolog(RSK, logentry);
 
 
     %% Nested Functions
-    function [temperature, pressure] = BPRderive(temperature_period, pressure_period,coeffs)
+    function [temp, pres] = BPRderive(temp_period, pres_period,coeffs)
     
     % Equations for deriving BPR temperature and pressure, 
     % period unit convert from picoseconds to microseconds (/1e6)
@@ -184,15 +170,15 @@ RSK = RSKappendtolog(RSK, logentry);
     t4 = coeffs.t4;
     t5 = coeffs.t5;
         
-    U = (temperature_period/(1e6)) - u0;
-    temperature = y1 .* U + y2 .* U .*U + y3 .* U .* U .* U;
+    U = (temp_period/(1e6)) - u0;
+    temp = y1 .* U + y2 .* U .*U + y3 .* U .* U .* U;
 
     C = c1 + c2 .* U + c3 .* U .* U;
     D = d1 + d2 .* U;
     T0 = t1 + t2 .* U + t3 .* U .* U + t4 .* U .* U .* U + t5 .* U .* U .* U .* U;
-    Tsquare = (pressure_period/(1e6)) .* (pressure_period/(1e6));
+    Tsquare = (pres_period/(1e6)) .* (pres_period/(1e6));
     Pres = C .* (1 - ((T0 .* T0) ./ (Tsquare))) .* (1 - D .* (1 - ((T0 .* T0) ./ (Tsquare))));
-    pressure = Pres* 0.689475; % convert from PSI to dbar
+    pres = Pres* 0.689475; % convert from PSI to dbar
     
     end
 
