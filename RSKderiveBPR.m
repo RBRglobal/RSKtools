@@ -38,7 +38,7 @@ function [RSK] = RSKderiveBPR(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-05-22
+% Last revision: 2020-05-29
 
 
 p = inputParser;
@@ -69,8 +69,11 @@ end
 paros_p = find(strcmp('deri_bprpres',{RSK.calibrations.equation}'));
 paros_t = find(strcmp('deri_bprtemp',{RSK.calibrations.equation}'));
 
-
+% total number of Paros sensors (BPR and barometer)
 n_paros = length(paros_p);
+
+% total number of BPRs (updates in loop)
+n_bpr = 1;
 
 for k=1:n_paros,
     
@@ -112,7 +115,7 @@ for k=1:n_paros,
     switch RSK.channels(pind1).shortName
       case 'peri00'
         pres_short_name = 'bpr_08';
-        pres_long_name  = strcat('BPR pressure',int2str(k));
+        pres_long_name  = 'BPR pressure';
         pres_units      = 'dbar';
       case 'baro00'
         pres_short_name = 'baro02';
@@ -123,7 +126,7 @@ for k=1:n_paros,
     switch RSK.channels(pind2).shortName
       case 'peri01'
         temp_short_name = 'bpr_09';
-        temp_long_name  = strcat('BPR temperature',int2str(k));
+        temp_long_name  = 'BPR temperature';
         temp_units      = '°C';
       case 'baro01'
         temp_short_name = 'baro03';
@@ -131,6 +134,14 @@ for k=1:n_paros,
         temp_units      = '°C';
     end
 
+    % enumerate the BPR long names when multiple sensors are present
+    if n_paros>1 & strncmp(pres_short_name,'bpr',3),
+      pres_long_name = strcat(pres_long_name,num2str(n_bpr));
+      temp_long_name = strcat(temp_long_name,num2str(n_bpr));
+      n_bpr = n_bpr + 1;
+    end
+    
+    
     % add channel metadata to RSK
     RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units);
     RSK = addchannelmetadata(RSK,temp_short_name,temp_long_name,temp_units);
