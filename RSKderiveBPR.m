@@ -178,7 +178,7 @@ RSK = RSKappendtolog(RSK, logentry);
     T0 = t1 + t2 .* U + t3 .* U .* U + t4 .* U .* U .* U + t5 .* U .* U .* U .* U;
     Tsquare = (pres_period/(1e6)) .* (pres_period/(1e6));
     Pres = C .* (1 - ((T0 .* T0) ./ (Tsquare))) .* (1 - D .* (1 - ((T0 .* T0) ./ (Tsquare))));
-    pres = Pres* 0.689475; % convert from PSI to dbar
+    pres = Pres* 0.689476; % convert from PSI to dbar
     
     end
 
