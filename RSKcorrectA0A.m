@@ -42,7 +42,7 @@ function RSK = RSKcorrectA0A(RSK)
 %    rsk = RSKopen('BPR_AOA_file.rsk');
 %    rsk = RSKreaddata(rsk);
 %    rsk = RSKderiveBPR(rsk);
-%    rsk = RSKsmooth(rsk;
+%    rsk = RSKcorrectA0A(rsk);
 %
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
@@ -50,8 +50,13 @@ function RSK = RSKcorrectA0A(RSK)
 % Last revision: 2020-06-03
 
 
+p = inputParser;
+addRequired(p, 'RSK', @isstruct);
 
 
+parse(p, RSK, varargin{:})
+
+RSK = p.Results.RSK;
 
 
 
