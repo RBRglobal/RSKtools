@@ -1,12 +1,31 @@
 function [RSK] = RSKderiveA0A(RSK)
 
-% RSKderiveA0A - use internal barometer readings to correct for drift
-% in Paros BPR readings.
+% RSKderiveA0A - apply the RBRquartz³ BPR|zero internal barometer
+% readings to correct for drift in the marine Digitquartz pressure
+% readings using the A0A technique.
 %
 % Syntax:  [RSK] = RSKderiveA0A(RSK)
 %
-
-
+% RSKderiveA0A uses the AzeroA technique to assess drift in the
+% Digiquartz® pressure gauge(s). This is done by periodically
+% switching the applied pressure that the gauge measures from seawater
+% to the atmospheric conditions inside the housing. The drift in
+% quartz sensors is proportional to the full-scale rating, so a
+% reference barometer – with hundreds of times less drift that the
+% marine gauge – is used to determine the behaviour of the marine
+% pressure measurements.
+%
+% The A0A technique, as implemented in RSKderiveA0A, works thusly.
+% The barometer pressure and the Digiquartz pressure(s) are averaged
+% over the last 30 s of each atmospheric calibration cycle. Using the
+% final 30 s ensures that the transient portion observed after the
+% valve switches not included in the drift calculation.  The averaged
+% Digiquartz pressure is subtracted from the averaged barometer
+% pressure(s), and these values are linearly interpolated onto the
+% original timestamps to form the pressure correction.  The
+% drift-corrected pressure the sum of the measured Digiquartz pressure
+% plus the drift correction.
+%
 % Inputs:
 %    [Required] - RSK - Structure containing the logger metadata and data
 %
