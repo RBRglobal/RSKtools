@@ -19,20 +19,27 @@ function [RSK] = RSKderiveA0A(RSK)
 % The barometer pressure and the Digiquartz pressure(s) are averaged
 % over the last 30 s of each atmospheric calibration cycle. Using the
 % final 30 s ensures that the transient portion observed after the
-% valve switches not included in the drift calculation.  The averaged
-% Digiquartz pressure is subtracted from the averaged barometer
-% pressure(s), and these values are linearly interpolated onto the
-% original timestamps to form the pressure correction.  The
-% drift-corrected pressure the sum of the measured Digiquartz pressure
-% plus the drift correction.
+% valve switches is not included in the drift calculation.  The
+% averaged Digiquartz® pressure is subtracted from the averaged
+% barometer pressure(s), and these values are linearly interpolated
+% onto the original timestamps to form the pressure correction.  The
+% drift-corrected pressure the sum of the measured Digiquartz®
+% pressure plus the drift correction.
 %
-% Inputs:
-%    [Required] - RSK - Structure containing the logger metadata and data
+% Inputs: [Required] - RSK - Structure containing the RBRQuartz³
+%    BPR|zero calibrated Digiquartz pressure values
 %
 % Outputs:
 %    RSK - Structure containing the drift-corrected BPR pressure(s)
 %
 % See also: RSKderiveBPR
+%
+%
+% Example:
+%    rsk = RSKopen('BPR_AOA_file.rsk');
+%    rsk = RSKreaddata(rsk);
+%    rsk = RSKderiveBPR(rsk);
+%    rsk = RSKderiveA0A(rsk);
 %
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
@@ -47,21 +54,27 @@ parse(p, RSK)
 RSK = p.Results.RSK;
 
 
+
+
 %% extract the valve events timestamps.  start and end of Patm phase
 tstart = rsktime2datenum([RSK.region.tstamp1]);
 tend = rsktime2datenum([RSK.region.tstamp2]);
 
 
 
-%% compute barometer BPR pressures in each Patm window
-
-
-% loop over Paros pressure records (some A0As have two)
-
 bpr_ind = find(strcmp({RSK.channels.shortName},'bpr_08'));
+
+if isempty(bpr_ind),
+    RSKerror('No derived Digitquartz pressure channel found.  See RSKderivePBR.m')
+end
+
+
 nbpr = length(bpr_ind);
 
 n = 1; % for enumerating long names when instrument has multiple BPRs
+
+
+% loop over Digiquartz pressure records (some A0As have two)
 
 for j=1:nbpr,
 
