@@ -2,35 +2,35 @@ function [RSK] = RSKderiveA0A(RSK)
 
 % RSKderiveA0A - apply the RBRquartz³ BPR|zero internal barometer
 % readings to correct for drift in the marine Digitquartz pressure
-% readings using the A0A technique.
+% readings using the A-zero-A method.
 %
 % Syntax:  [RSK] = RSKderiveA0A(RSK)
 %
-% RSKderiveA0A uses the AzeroA technique to assess drift in the
+% RSKderiveA0A uses the A-zero-A technique to assess drift in the
 % Digiquartz® pressure gauge(s). This is done by periodically
 % switching the applied pressure that the gauge measures from seawater
 % to the atmospheric conditions inside the housing. The drift in
 % quartz sensors is proportional to the full-scale rating, so a
-% reference barometer – with hundreds of times less drift that the
+% reference barometer – with hundreds of times less drift than the
 % marine gauge – is used to determine the behaviour of the marine
 % pressure measurements.
 %
-% The A0A technique, as implemented in RSKderiveA0A, works thusly.
-% The barometer pressure and the Digiquartz pressure(s) are averaged
-% over the last 30 s of each atmospheric calibration cycle. Using the
-% final 30 s ensures that the transient portion observed after the
-% valve switches is not included in the drift calculation.  The
-% averaged Digiquartz® pressure is subtracted from the averaged
-% barometer pressure(s), and these values are linearly interpolated
-% onto the original timestamps to form the pressure correction.  The
-% drift-corrected pressure the sum of the measured Digiquartz®
-% pressure plus the drift correction.
+% The A-zero-A technique, as implemented in RSKderiveA0A, works as
+% follows.  The barometer pressure and the Digiquartz pressure(s) are
+% averaged over the last 30 s of each internal pressure calibration
+% cycle. Using the final 30 s ensures that the transient portion
+% observed after the valve switches is not included in the drift
+% calculation.  The averaged Digiquartz® pressure is subtracted from
+% the averaged barometer pressure(s), and these values are linearly
+% interpolated onto the original timestamps to form the pressure
+% correction.  The drift-corrected pressure is the sum of the measured
+% Digiquartz® pressure plus the drift correction.
 %
 % Inputs: [Required] - RSK - Structure containing the RBRQuartz³
-%    BPR|zero calibrated Digiquartz pressure values
+%    BPR|zero calibrated Digiquartz® and barometer pressure values
 %
-% Outputs:
-%    RSK - Structure containing the drift-corrected BPR pressure(s)
+% Outputs: RSK - Structure containing the drift-corrected Digiquartz®
+%    pressure(s)
 %
 % See also: RSKderiveBPR
 %
@@ -136,5 +136,5 @@ for j=1:nbpr,
   
 end
 
-logentry = ('BPR pressure corrected for drift using the barometer readings.');
+logentry = ('BPR pressure(s) corrected for drift using barometer readings.');
 RSK = RSKappendtolog(RSK, logentry);
