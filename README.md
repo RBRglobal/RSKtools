@@ -83,6 +83,12 @@ channel in the RSK structure.
 
 ## Changes
 
+* Version 3.5.0 (2020-06-26)
+
+    - New function `RSKderiveA0A` for applying A-zero-A drift correction to BPR data from the RBRquartz BPR|zero.
+	- `RSKderiveBPR` now supports RBRquartz instruments with multiple Digiquartz® sensors
+	- Quickstart pdfs updated [RSKtools](https://rbr-global.com/support/matlab-tools)
+
 * Version 3.4.1 (2020-04-09)
 
     - `CSV2RSK` is compatible with Wirewalker CSV files downloaded from the RBR data hosting website.
