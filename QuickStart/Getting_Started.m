@@ -1,8 +1,8 @@
 %% Getting Started with RSKtools
-% RSKtools v3.4.1;
+% RSKtools v3.5.0;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2020-05-15
+% 2020-06-26
 
 %% Introduction 
 % |RSKtools| is RBR's open source Matlab toolbox for reading,
