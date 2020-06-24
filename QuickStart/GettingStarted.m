@@ -190,7 +190,7 @@ o2          = rsk.data(profind).values(:,o2col);
 % manual> for detailed RSKtools function documentation.
 %
 % * The
-% <http://rbr-global.com/wp-content/uploads/2020/05/PostProcessing.pdf
+% <http://rbr-global.com/wp-content/uploads/2020/06/PostProcessing.pdf
 % RSKtools post-processing guide> for an introduction on how to
 % process RBR profiles with RSKtools.  The post-processing suite
 % contains, among other things, functions to low-pass filter, align,
@@ -205,7 +205,7 @@ o2          = rsk.data(profind).values(:,o2col);
 % command:
 %%
 % 
-%   publish('Getting_Started.m');
+%   publish('GettingStarted.m');
 
 %%
 % See |help publish| for more document export options.
