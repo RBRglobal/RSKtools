@@ -17,7 +17,7 @@
 % feedback from users so that we can make it better.
 %
 % Review 
-% <https://rbr-global.com/wp-content/uploads/2020/05/Getting_Started.pdf
+% <https://rbr-global.com/wp-content/uploads/2020/06/GettingStarted.pdf
 % RSKtools Getting Started> for an introduction on how to load RBR
 % data into Matlab from RSK files, make plots, and access the data.
 %
