@@ -6,7 +6,7 @@ function [RSK] = RSKderiveA0A(RSK)
 %
 % Syntax:  [RSK] = RSKderiveA0A(RSK)
 %
-% RSKderiveA0A uses the A-zero-A technique to assess drift in the
+% RSKderiveA0A uses the A-zero-A technique to correct drift in the
 % Digiquartz® pressure gauge(s). This is done by periodically
 % switching the applied pressure that the gauge measures from seawater
 % to the atmospheric conditions inside the housing. The drift in
@@ -20,8 +20,8 @@ function [RSK] = RSKderiveA0A(RSK)
 % averaged over the last 30 s of each internal pressure calibration
 % cycle. Using the final 30 s ensures that the transient portion
 % observed after the valve switches is not included in the drift
-% calculation.  The averaged Digiquartz® pressure is subtracted from
-% the averaged barometer pressure(s), and these values are linearly
+% calculation.  The averaged Digiquartz® pressures are subtracted from
+% the averaged barometer pressure, and these values are linearly
 % interpolated onto the original timestamps to form the pressure
 % correction.  The drift-corrected pressure is the sum of the measured
 % Digiquartz® pressure plus the drift correction.
