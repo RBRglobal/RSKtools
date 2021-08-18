@@ -1,8 +1,8 @@
 %% Post-processing RBR data with RSKtools
-% RSKtools v3.5.1;
+% RSKtools v3.5.2;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2021-07-28
+% 2021-08-09
 
 %% Introduction
 % |RSKtools| is RBR's open source Matlab toolbox for reading,

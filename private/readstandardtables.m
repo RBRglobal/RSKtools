@@ -34,7 +34,7 @@ if ~isfield(RSK.dbInfo,'type')
     RSK.dbInfo.type = 'full';
 end
 
-RSK.instruments = doSelect(RSK, 'select * from instruments where instrumentID=0');
+RSK.instruments = doSelect(RSK, 'select * from instruments ORDER by instrumentID limit 1');
 RSK = readchannels(RSK);
 
 RSK.epochs = doSelect(RSK, 'select deploymentID,startTime/1.0 as startTime, endTime/1.0 as endTime from epochs');
