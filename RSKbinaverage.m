@@ -201,7 +201,7 @@ RSK = RSKappendtolog(RSK, logentry);
         for nregime = 1:length(boundary)-1
             binArray = [binArray boundary(nregime):binSize(nregime):boundary(nregime+1)];       
         end
-        binArray = [binArray, binArray(end)+binSize(end)];
+        
         binArray = unique(binArray);
         
         binCenter = lagave(binArray);
