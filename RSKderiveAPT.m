@@ -8,8 +8,7 @@ function [RSK] = RSKderiveAPT(RSK, AlignmentCoefficients,TemperatureCoefficients
 % 
 % The RBRquartz³ APT is a combined triaxial quartz accelerometer and a bottom pressure recorder. 
 % It is equipped with a Paroscientific, Inc. triaxial accelerometer and records the acceleration 
-% output frequencies from the accelerometer. Both 'full' and 'EPdesktop' RSK files contain only 
-% frequencies for acceleration and temperature.
+% output periods from the accelerometer. RSK files contain only periods for acceleration and temperature.
 % 
 % This function derives 3-axis accelerations from the accelerometer frequency channels for RSK files. 
 % It implements the calibration equations developed by Paroscientific, Inc. to derive accelerations. 
@@ -77,16 +76,20 @@ isAPT = any(isAPT0,isAPT1);
 
 % Find the 4 channel indices for APT acceleration and temperature periods (3 * peri00 + 1 * peri01)
 if isAPT
-    for i = 1: length(RSK.channels)
-        if strcmp(RSK.channels(i).shortName,'peri00') && strcmp(RSK.channels(i+1).shortName,'peri00') && strcmp(RSK.channels(i+2),'peri00') && strcmp(RSK.channels(i+3).shortName,'peri01')
-            APTchannelx = i;
-            APTchannely = i + 1;
-            APTchannelz = i + 2;
-            APTchanneltemp = i + 3;
-            break
-        end
-        if i >= length(RSK.channels)-3
-            RSKerror('No 3-axis acceleration period measurements detected.');
+    if length(RSK.channels) < 4
+        RSKerror('RBRquartzAPT should contain at least 4 channels. Please apply RSK.deriveAPT to RSK files with triax accelerometer measurements.')
+    else    
+        for i = 1: length(RSK.channels)
+            if i > length(RSK.channels)-3
+                RSKerror('No 3-axis acceleration period measurements detected.');
+            end
+            if strcmp(RSK.channels(i).shortName,'peri00') && strcmp(RSK.channels(i+1).shortName,'peri00') && strcmp(RSK.channels(i+2),'peri00') && strcmp(RSK.channels(i+3).shortName,'peri01')
+                APTchannelx = i;
+                APTchannely = i + 1;
+                APTchannelz = i + 2;
+                APTchanneltemp = i + 3;
+                break
+            end
         end
     end
 else
@@ -105,14 +108,11 @@ for k = 1:ncast
     [ accZ,tempZ ] = deriveParos( RSK.data(k).values(:,APTchannelz)*1e-12,RSK.data(k).values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,3) , AccelerationCoefficients(:,3));
     [ accX,accY,accZ ] = alignParos( accX,accY,accZ, AlignmentCoefficients );
     
-
     saccx(k).values=accX;
     saccy(k).values=accY;
     saccz(k).values=accZ;
     stemp(k).values=(tempX + tempY + tempZ)/3;
 end
-
-
 
 
 RSK = RSKaddchannel(RSK,'data',saccx,'channel','X acceleration','unit','m/s-2');
