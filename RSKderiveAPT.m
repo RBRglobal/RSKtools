@@ -1,4 +1,4 @@
-function [RSK] = RSKderiveAPT(RSK, AlignmentCoefficients,TemperatureCoefficients,AccelerationCoefficients)
+function [RSK] = RSKderiveAPT(RSK, varargin)
 
 % RSKderiveAPT - convert paroscientific accelerations period
 % and temperature period into accelerations and temperature
@@ -48,7 +48,7 @@ addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'AlignmentCoefficients',[], @isnumeric);
 addParameter(p, 'TemperatureCoefficients',[], @isnumeric);
 addParameter(p, 'AccelerationCoefficients',[], @isnumeric);
-parse(p, RSK)
+parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 AlignmentCoefficients = p.Results.AlignmentCoefficients;
@@ -72,7 +72,7 @@ end
 % Find APT by looking for "SACC" in the partNumber or 7-digit partNumber list for APT
 isAPT0 = all(strfind(RSK.instruments.partNumber,'SACC'));
 isAPT1 = any(strcmp(RSK.instruments.partNumber,{'0004274','0006501','0010311'}));
-isAPT = any(isAPT0,isAPT1);
+isAPT = any([isAPT0,isAPT1],'all');
 
 % Find the 4 channel indices for APT acceleration and temperature periods (3 * peri00 + 1 * peri01)
 if isAPT
@@ -83,7 +83,7 @@ if isAPT
             if i > length(RSK.channels)-3
                 RSKerror('No 3-axis acceleration period measurements detected.');
             end
-            if strcmp(RSK.channels(i).shortName,'peri00') && strcmp(RSK.channels(i+1).shortName,'peri00') && strcmp(RSK.channels(i+2),'peri00') && strcmp(RSK.channels(i+3).shortName,'peri01')
+            if all([strcmp(RSK.channels(i).shortName,'peri00') , strcmp(RSK.channels(i+1).shortName,'peri00') , strcmp(RSK.channels(i+2).shortName,'peri00') , strcmp(RSK.channels(i+3).shortName,'peri01')])
                 APTchannelx = i;
                 APTchannely = i + 1;
                 APTchannelz = i + 2;
@@ -96,29 +96,22 @@ else
     RSKerror('No RBRquartzAPT detected. Please apply RSK.deriveAPT to RSK files with APT measurements.');
 end
 
-ncast = length(RSK.data);
-saccx = repmat(struct('values',[]),1,ncast);
-saccy = repmat(struct('values',[]),1,ncast);
-saccz = repmat(struct('values',[]),1,ncast);
-stemp = repmat(struct('values',[]),1,ncast);
 
-for k = 1:ncast
-    [ accX,tempX ] = deriveParos( RSK.data(k).values(:,APTchannelx)*1e-12,RSK.data(k).values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,1) , AccelerationCoefficients(:,1));
-    [ accY,tempY ] = deriveParos( RSK.data(k).values(:,APTchannely)*1e-12,RSK.data(k).values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,2) , AccelerationCoefficients(:,2));
-    [ accZ,tempZ ] = deriveParos( RSK.data(k).values(:,APTchannelz)*1e-12,RSK.data(k).values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,3) , AccelerationCoefficients(:,3));
-    [ accX,accY,accZ ] = alignParos( accX,accY,accZ, AlignmentCoefficients );
-    
-    saccx(k).values=accX;
-    saccy(k).values=accY;
-    saccz(k).values=accZ;
-    stemp(k).values=(tempX + tempY + tempZ)/3;
-end
+[ accX,tempX ] = deriveParos( RSK.data.values(:,APTchannelx)*1e-12,RSK.data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,1) , AccelerationCoefficients(:,1));
+[ accY,tempY ] = deriveParos( RSK.data.values(:,APTchannely)*1e-12,RSK.data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,2) , AccelerationCoefficients(:,2));
+[ accZ,tempZ ] = deriveParos( RSK.data.values(:,APTchannelz)*1e-12,RSK.data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,3) , AccelerationCoefficients(:,3));
+[ accX,accY,accZ ] = alignParos( accX,accY,accZ, AlignmentCoefficients );
 
+RSK = addchannelmetadata(RSK, 'accx00', 'X axis acceleration', 'm/s²');
+RSK = addchannelmetadata(RSK, 'accy00', 'Y axis acceleration', 'm/s²');
+RSK = addchannelmetadata(RSK, 'accz00', 'Z axis acceleration', 'm/s²');
+RSK = addchannelmetadata(RSK, 'temp41', 'Accelerometer temperature', '°C');
+[accXcol,accYcol,accZcol, accTcol] = getchannelindex(RSK, {'X axis acceleration','Y axis acceleration','Z axis acceleration','Accelerometer temperature'});
 
-RSK = RSKaddchannel(RSK,'data',saccx,'channel','X acceleration','unit','m/s-2');
-RSK = RSKaddchannel(RSK,'data',saccy,'channel','Y acceleration','unit','m/s-2');
-RSK = RSKaddchannel(RSK,'data',saccz,'channel','Z acceleration','unit','m/s-2');
-RSK = RSKaddchannel(RSK,'data',stemp,'channel','APT temperature','unit','degree C');
+RSK.data.values(:,accXcol) = accX;
+RSK.data.values(:,accYcol) = accY;
+RSK.data.values(:,accZcol) = accZ;
+RSK.data.values(:,accTcol) = (tempX + tempY + tempZ)/3;
 
 logentry = ('APT temperature and accelerations derived from period data.');
 RSK = RSKappendtolog(RSK, logentry);
