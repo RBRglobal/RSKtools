@@ -1,5 +1,5 @@
 %% Getting Started with RSKtools
-% RSKtools v3.5.3;
+% RSKtools v3.6.0;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
 % 2021-09-22
@@ -23,8 +23,8 @@
 % 
 % * Download and unzip the archive (to |~/matlab/RSKtools|, for instance) 
 % * Add the folder to your path using (|addpath ~/matlab/RSKtools| or launch the path editor gui (|pathtool|). 
-% * type |help RSKtools| to get an overview and take a look at the examples.
-
+% * Type |help RSKtools| to get an overview and take a look at the
+% examples. This applies to the folder named "RSKtools". If the folder name changes, please type |help YourFolderName|.
   
 %% Examples of use
 % 

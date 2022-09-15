@@ -110,14 +110,17 @@ for c = RSK.im.channel
         handles(k) = pcolor(x, y, binValues);
         shading interp
         set(handles(k), 'AlphaData', isfinite(binValues)); % plot NaN values in white.
-    else
-        unit_time = (x(2)-x(1)); 
+    else 
+        % Sometimes profiles are not continuous in time, here recreate the
+        % 2D(time * depth) matrix with x of continuous time and NaN when no
+        % profiles measured
+        unit_time = min(abs(x(1:end-1) - x(2:end)));% select the smallest time space between two profiles as unitTime
         N = round((x(end)-x(1))/unit_time);
-        x_itp = linspace(x(1), x(end), N);
-
+        x_itp = linspace(x(1), x(end), N); % rebuild x with continuous time
+        
         ind_mt = bsxfun(@(x,y) abs(x-y), x(:), reshape(x_itp,1,[]));
         [~, ind_itp] = min(ind_mt,[],2); 
-        ind_nan = setxor(ind_itp, 1:length(x_itp));
+        ind_nan = setxor(ind_itp, 1:length(x_itp));% get indices when no profiles measured 
 
         binValues_itp = interp1(x,binValues',x_itp)';
         binValues_itp(:,ind_nan) = NaN;
