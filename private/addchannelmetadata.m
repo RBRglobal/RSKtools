@@ -33,6 +33,9 @@ if ~hasChan
     RSK.channels(nchannels+1).shortName = shortName;
     RSK.channels(nchannels+1).longName = longName;
     RSK.channels(nchannels+1).units = units;
+    if ~isempty(RSK.channels(nchannels).channelID)
+        RSK.channels(nchannels+1).channelID = max(nchannels+1,RSK.channels(nchannels).channelID+1);
+    end
 end
 
 end
