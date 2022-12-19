@@ -146,11 +146,9 @@ RSK = RSKappendtolog(RSK, logentry);
 
     C = c1 + c2 .* U + c3 .* U .^ 2;
     D = d1 + d2 .* U;
-    % T0 = t1 + t2 .* U + t3 .* U .* U + t4 .* U .* U .* U + t5 .* U .* U .* U .* U;
     T0 = t1 + t2 .* U + t3 .* U .^ 2 + t4 .* U .^ 3 + t5 .* U .^ 4;
 
     acceleration = C .* (1 - T0 .^ 2 ./ Tsquare) .* (1 - D .* (1 - T0 .^ 2 ./ Tsquare));
-    % acceleration = C .* (1 - ((T0 .* T0) ./ (Tsquare))) .* (1 - D .* (1 - ((T0 .* T0) ./ (Tsquare))));
     end
 
 

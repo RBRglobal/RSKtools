@@ -65,8 +65,8 @@ if ~isfield(RSK, 'profiles')
     RSKerror('No profiles in this RSK, try RSKreaddata or RSKfindprofiles');
 end
 if strcmpi(direction{1}, 'both')
-    if any(strcmpi({RSK.regionCast.type},'down')) && any(strcmpi({RSK.regionCast.type},'up'))        
-        if find(strcmpi({RSK.regionCast.type},'down'),1) < find(strcmpi({RSK.regionCast.type},'up'),1)        
+    if any(strcmpi({RSK.regionCast.type},'down')) && any(strcmpi({RSK.regionCast.type},'up'))  
+        if RSK.profiles.downcast.tstart(1) < RSK.profiles.upcast.tstart(1)
             direction = {'down', 'up'};
         else
             direction = {'up','down'}; 
@@ -143,12 +143,12 @@ else
         lat2fill = cell(length(castidx),1);
         lon2fill = cell(length(castidx),1);
         
-        lat2fill(1:2:end) = RSK.profiles.GPS.latitude(round(castidx(1:2:end)/2));
+        lat2fill(1:2:end) = num2cell(RSK.profiles.GPS.latitude(round(castidx(1:2:end)/2)));
         for j = 2:2:length(lat2fill)
             lat2fill(j) = lat2fill(j-1);    
         end
        
-        lon2fill(1:2:end) = RSK.profiles.GPS.latitude(round(castidx(1:2:end)/2));
+        lon2fill(1:2:end) = num2cell(RSK.profiles.GPS.latitude(round(castidx(1:2:end)/2)));
         for j = 2:2:length(lon2fill)
             lon2fill(j) = lon2fill(j-1);    
         end
@@ -175,10 +175,10 @@ if hasGPS
     data(length(castidx)).latitude = [];
     data(length(castidx)).longitude = [];
 end
-if hasComment, 
+if hasComment
     data(length(castidx)).comment = []; 
 end
-if hasDescription, 
+if hasDescription 
     data(length(castidx)).description = []; 
 end
 
@@ -193,16 +193,16 @@ for ndx = castidx
         data(k).latitude = lat2fill(k);
         data(k).longitude = lon2fill(k);
     end
-    if hasComment, 
+    if hasComment 
         data(k).comment = comment2fill(k); 
     end
-    if hasDescription, 
+    if hasDescription 
         data(k).description = description2fill(k); 
     end
     k = k + 1;
 end
 
-if ~isfield(RSK, 'data'), 
+if ~isfield(RSK, 'data') 
     RSK = readchannels(RSK); 
 end
 data(cellfun(@isempty,{data.tstamp})) = [];

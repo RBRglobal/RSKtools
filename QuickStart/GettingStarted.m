@@ -24,7 +24,7 @@
 % * Download and unzip the archive (to |~/matlab/RSKtools|, for instance) 
 % * Add the folder to your path using (|addpath ~/matlab/RSKtools| or launch the path editor gui (|pathtool|). 
 % * Type |help RSKtools| to get an overview and take a look at the
-% examples. This applies to the folder named "RSKtools". If the foler name changes, please type |help YourFolderName|.
+% examples. This applies to the folder named "RSKtools". If the folder name changes, please type |help YourFolderName|.
   
 %% Examples of use
 % 
