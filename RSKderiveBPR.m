@@ -121,17 +121,25 @@ for k=1:n_paros,
         pres_short_name = 'baro02';
         pres_long_name  = 'Barometer pressure';
         pres_units      = 'dbar';
+      case 'peri02'
+        pres_short_name = 'bpr_08';
+        pres_long_name  = 'BPR pressure';
+        pres_units      = 'dbar';
     end
 
     switch RSK.channels(pind2).shortName
       case 'peri01'
         temp_short_name = 'bpr_09';
         temp_long_name  = 'BPR temperature';
-        temp_units      = '°C';
+        temp_units      = 'Â°C';
       case 'baro01'
         temp_short_name = 'baro03';
         temp_long_name  = 'Barometer temperature';
-        temp_units      = '°C';
+        temp_units      = 'Â°C';
+      case 'peri03'
+        temp_short_name = 'bpr_09';
+        temp_long_name  = 'BPR temperature';
+        temp_units      = 'Â°C';
     end
 
     % enumerate the BPR long names when multiple sensors are present
