@@ -63,7 +63,7 @@ catch
     end
 end
 
-RSK = addchannelmetadata(RSK, 'pres08', 'Sea Pressure', 'dbar');
+RSK = addchannelmetadata(RSK, 'pres08', 'Sea Pressure', 'dbar', 'dbar');
 SPcol = getchannelindex(RSK, 'Sea Pressure');
 
 castidx = getdataindex(RSK);

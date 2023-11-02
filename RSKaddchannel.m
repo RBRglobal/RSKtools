@@ -20,6 +20,8 @@ function [RSK] = RSKaddchannel(RSK, varargin)
 %
 %                 unit - unit of the added channel, default is 'unknown'
 %
+%                 unitPlainText - unit of the added channel in plain text, default is 'unknown'
+%
 % Outputs:
 %    RSK - Updated structure containing the new channel.
 %
@@ -34,12 +36,14 @@ addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'data', [], @isstruct);
 addParameter(p, 'channel', 'unknown', @ischar);
 addParameter(p, 'unit', 'unknown', @ischar);
+addParameter(p, 'unitPlainText', 'unknown', @ischar);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 data = p.Results.data;
 channel = p.Results.channel;
 unit = p.Results.unit;
+unitPlainText = p.Results.unitPlainText;
 
 
 if isempty(data)

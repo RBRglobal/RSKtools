@@ -117,14 +117,17 @@ for k=1:n_paros,
         pres_short_name = 'bpr_08';
         pres_long_name  = 'BPR pressure';
         pres_units      = 'dbar';
+        pres_unitsPlainText = 'dbar';
       case 'baro00'
         pres_short_name = 'baro02';
         pres_long_name  = 'Barometer pressure';
         pres_units      = 'dbar';
+        pres_unitsPlainText = 'dbar';
       case 'peri02'
         pres_short_name = 'bpr_08';
         pres_long_name  = 'BPR pressure';
         pres_units      = 'dbar';
+        pres_unitsPlainText = 'dbar';
     end
 
     switch RSK.channels(pind2).shortName
@@ -132,14 +135,19 @@ for k=1:n_paros,
         temp_short_name = 'bpr_09';
         temp_long_name  = 'BPR temperature';
         temp_units      = '°C';
+        temp_unitsPlainText = 'Degree_C';
+
       case 'baro01'
         temp_short_name = 'baro03';
         temp_long_name  = 'Barometer temperature';
         temp_units      = '°C';
+        temp_unitsPlainText = 'Degree_C';
+
       case 'peri03'
         temp_short_name = 'bpr_09';
         temp_long_name  = 'BPR temperature';
         temp_units      = '°C';
+        temp_unitsPlainText = 'Degree_C';
     end
 
     % enumerate the BPR long names when multiple sensors are present
@@ -151,8 +159,8 @@ for k=1:n_paros,
     
     
     % add channel metadata to RSK
-    RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units);
-    RSK = addchannelmetadata(RSK,temp_short_name,temp_long_name,temp_units);
+    RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units,pres_unitsPlainText);
+    RSK = addchannelmetadata(RSK,temp_short_name,temp_long_name,temp_units,temp_unitsPlainText);
     
     [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {pres_long_name,temp_long_name});
     

@@ -79,7 +79,7 @@ end
 Tcol = getchannelindex(RSK, 'Temperature');
 [Scol,SPcol] = getchannel_S_SP_index(RSK);
 
-RSK = addchannelmetadata(RSK, 'cnt_00', 'Potential Temperature', '°C'); % cnt_00 will need update when Ruskin sets up a shortname for theta
+RSK = addchannelmetadata(RSK, 'cnt_00', 'Potential Temperature', '°C', 'Degree_C'); % cnt_00 will need update when Ruskin sets up a shortname for theta
 PTcol = getchannelindex(RSK, 'Potential Temperature');
 
 castidx = getdataindex(RSK);

@@ -56,7 +56,7 @@ checkDataField(RSK)
 
 [Tcol,Scol,SPcol] = getchannel_T_S_SP_index(RSK);
 
-RSK = addchannelmetadata(RSK, 'sos_00', 'Speed of Sound', 'm/s');
+RSK = addchannelmetadata(RSK, 'sos_00', 'Speed of Sound', 'm/s', 'm/s');
 SScol = getchannelindex(RSK, 'Speed of Sound');
 
 castidx = getdataindex(RSK);

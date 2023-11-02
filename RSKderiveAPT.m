@@ -102,10 +102,10 @@ end
 [ accZ,tempZ ] = deriveParos( RSK.data.values(:,APTchannelz)*1e-12,RSK.data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,3) , AccelerationCoefficients(:,3));
 [ accX,accY,accZ ] = alignParos( accX,accY,accZ, AlignmentCoefficients );
 
-RSK = addchannelmetadata(RSK, 'accx00', 'X axis acceleration', 'm/s²');
-RSK = addchannelmetadata(RSK, 'accy00', 'Y axis acceleration', 'm/s²');
-RSK = addchannelmetadata(RSK, 'accz00', 'Z axis acceleration', 'm/s²');
-RSK = addchannelmetadata(RSK, 'temp41', 'Accelerometer temperature', '°C');
+RSK = addchannelmetadata(RSK, 'accx00', 'X axis acceleration', 'm/s²', 'm.s-2');
+RSK = addchannelmetadata(RSK, 'accy00', 'Y axis acceleration', 'm/s²', 'm.s-2');
+RSK = addchannelmetadata(RSK, 'accz00', 'Z axis acceleration', 'm/s²', 'm.s-2');
+RSK = addchannelmetadata(RSK, 'temp41', 'Accelerometer temperature', '°C', 'Degrees_C');
 [accXcol,accYcol,accZcol, accTcol] = getchannelindex(RSK, {'X axis acceleration','Y axis acceleration','Z axis acceleration','Accelerometer temperature'});
 
 RSK.data.values(:,accXcol) = accX;

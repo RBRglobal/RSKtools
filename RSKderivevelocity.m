@@ -41,7 +41,7 @@ catch
     RSKerror('RSKcalculatevelocity requires a depth channel to calculate velocity (m/s). Use RSKderivedepth...');
 end
 
-RSK = addchannelmetadata(RSK, 'pvel00', 'Velocity', 'm/s');
+RSK = addchannelmetadata(RSK, 'pvel00', 'Velocity', 'm/s', 'm/s');
 Vcol = getchannelindex(RSK, 'Velocity');
 
 castidx = getdataindex(RSK);
