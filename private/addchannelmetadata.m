@@ -2,7 +2,7 @@ function RSK = addchannelmetadata(RSK, varargin)
 
 % ADDCHANNELMETADATA - Add the metadata for a new channel.
 %
-% Syntax:  [RSK] = ADDCHANNELMETADATA(RSK, shortName, longName, units, unitsPlainText)
+% Syntax:  [RSK] = ADDCHANNELMETADATA(RSK, 'shortName', 'longName', 'units', [OPTIONS])
 % 
 % Adds all the metadata associated with a new channel in the channel field
 % of the RSK structure.

@@ -111,11 +111,13 @@ for j=1:nbpr,
   drift_long_name = 'Pressure drift';
   drift_short_name= 'drft00';
   drift_units     = 'dbar';
+  drift_unitsPlainText = 'dbar';
 
   % channel long and short names for corrected pressure
   pres_long_name = 'BPR corrected pressure';
   pres_short_name= 'dbpr00';
   pres_units     = 'dbar';
+  pres_unitsPlainText = 'dbar';
   
   % enumerate the BPR long names when multiple sensors are present
   if nbpr>1,
@@ -125,8 +127,8 @@ for j=1:nbpr,
   end
 
   % add channel metadata to rsk
-  RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units);
-  RSK = addchannelmetadata(RSK,drift_short_name,drift_long_name,drift_units);
+  RSK = addchannelmetadata(RSK,'shortName',pres_short_name,'longName',pres_long_name, 'units',pres_units, 'unitsPlainText', pres_unitsPlainText);
+  RSK = addchannelmetadata(RSK,'shortName',drift_short_name,'longName',drift_long_name,'units',drift_units,'unitsPlainText',drift_unitsPlainText);
 
   [pcor_col,drift_col] = getchannelindex(RSK, {pres_long_name,drift_long_name});
 

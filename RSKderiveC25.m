@@ -40,7 +40,7 @@ checkDataField(RSK)
 Ccol = getchannelindex(RSK, 'Conductivity');
 Tcol = getchannelindex(RSK, 'Temperature');
 
-RSK = addchannelmetadata(RSK, 'scon00', 'Specific Conductivity', 'µS/cm'); % cond08 is a temporary solution for Ruskin to read, will change in future
+RSK = addchannelmetadata(RSK, 'shortName','scon00', 'longName','Specific Conductivity','units', 'µS/cm','unitsPlainText','uS/cm'); % cond08 is a temporary solution for Ruskin to read, will change in future
 SCcol = getchannelindex(RSK, 'Specific Conductivity');
 
 castidx = getdataindex(RSK);

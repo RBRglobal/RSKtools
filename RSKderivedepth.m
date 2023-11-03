@@ -49,7 +49,7 @@ checkDataField(RSK)
 hasTEOS = ~isempty(which('gsw_z_from_p'));
 hasSW = ~isempty(which('sw_dpth'));
 
-RSK = addchannelmetadata(RSK, 'dpth01', 'Depth', 'm');
+RSK = addchannelmetadata(RSK,  'shortName','dpth01','longName', 'Depth', 'units','m','unitsPlainText','m');
 Dcol = getchannelindex(RSK, 'Depth');
 [RSKsp, SPcol] = getseapressure(RSK);
 

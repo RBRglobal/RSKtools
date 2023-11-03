@@ -159,8 +159,8 @@ for k=1:n_paros,
     
     
     % add channel metadata to RSK
-    RSK = addchannelmetadata(RSK,pres_short_name,pres_long_name,pres_units,pres_unitsPlainText);
-    RSK = addchannelmetadata(RSK,temp_short_name,temp_long_name,temp_units,temp_unitsPlainText);
+    RSK = addchannelmetadata(RSK,'shortName',pres_short_name,'longName',pres_long_name,'units',pres_units,'unitsPlainText',pres_unitsPlainText);
+    RSK = addchannelmetadata(RSK,'shortName',temp_short_name,'longName',temp_long_name,'units',temp_units,'unitsPlainText',temp_unitsPlainText);
     
     [BPRPrescol,BPRTempcol] = getchannelindex(RSK, {pres_long_name,temp_long_name});
     

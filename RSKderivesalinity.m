@@ -50,7 +50,7 @@ seawaterLibrary = p.Results.seawaterLibrary;
 checkDataField(RSK)
 checkSeawaterLibraryExistence(seawaterLibrary)
     
-%RSK = addchannelmetadata(RSK, 'sal_00', 'Salinity', 'PAU', 'PSU');
+RSK = addchannelmetadata(RSK, 'shortName','sal_00', 'longName','Salinity', 'units','PSU', 'unitsPlainText','PSU');
 [Ccol,Tcol,Scol] = getchannelindex(RSK,{'Conductivity','Temperature','Salinity'});
 [RSKsp, SPcol] = getseapressure(RSK);
 

@@ -52,7 +52,7 @@ if isempty(data)
 end
 
 shortName = getchannelshortname(channel);
-RSK = addchannelmetadata(RSK, shortName{:}, channel, unit); 
+RSK = addchannelmetadata(RSK, 'shortName',shortName{:},'longName', channel,'units', unit); 
 Ncol = getchannelindex(RSK, channel);
 castidx = getdataindex(RSK);
     
