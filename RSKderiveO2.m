@@ -56,8 +56,8 @@ addParameter(p, 'unit', 'µmol/l', checkUnit);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
-toDerive = p.Results.toDerive;
-unit = p.Results.unit;
+toDerive = lower(p.Results.toDerive);
+unit = lower(p.Results.unit);
 
 
 checkDataField(RSK)

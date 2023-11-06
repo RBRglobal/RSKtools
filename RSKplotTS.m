@@ -66,7 +66,7 @@ parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 profile = p.Results.profile;
-direction = p.Results.direction;
+direction = lower(p.Results.direction);
 isopycnal = p.Results.isopycnal;
 
 

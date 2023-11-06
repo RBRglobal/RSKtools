@@ -66,9 +66,9 @@ parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 channel = p.Results.channel;
-filter = p.Results.filter;
+filter = lower(p.Results.filter);
 profile = p.Results.profile;
-direction = p.Results.direction;
+direction = lower(p.Results.direction);
 windowLength = p.Results.windowLength;
 visualize = p.Results.visualize;
 
