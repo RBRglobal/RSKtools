@@ -64,7 +64,7 @@ direction = {p.Results.direction};
 if ~isfield(RSK, 'profiles') 
     RSKerror('No profiles in this RSK, try RSKreaddata or RSKfindprofiles');
 end
-if strcmpi(direction{1}, 'both')
+if strcmpi(direction{1}, 'both') % strcmpi is case insensitive, consistent with validatestring
     if any(strcmpi({RSK.regionCast.type},'down')) && any(strcmpi({RSK.regionCast.type},'up'))  
         if RSK.profiles.downcast.tstart(1) < RSK.profiles.upcast.tstart(1)
             direction = {'down', 'up'};

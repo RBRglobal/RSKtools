@@ -75,12 +75,12 @@ addParameter(p, 'visualize', 0, @isnumeric);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
-reference = p.Results.reference;
+reference = lower(p.Results.reference);
 range = p.Results.range;
 channel = p.Results.channel;
 profile = p.Results.profile;
-direction = p.Results.direction;
-action = p.Results.action;
+direction = lower(p.Results.direction);
+action = lower(p.Results.action);
 visualize = p.Results.visualize;
 
 
