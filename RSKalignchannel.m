@@ -97,9 +97,9 @@ RSK = p.Results.RSK;
 channel = p.Results.channel;
 lag = p.Results.lag;
 profile = p.Results.profile;
-direction = p.Results.direction;
-shiftfill = p.Results.shiftfill;
-lagunits = p.Results.lagunits;
+direction = lower(p.Results.direction);
+shiftfill = lower(p.Results.shiftfill);
+lagunits = lower(p.Results.lagunits);
 visualize = p.Results.visualize;
 
 

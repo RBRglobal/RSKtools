@@ -76,7 +76,7 @@ channel = p.Results.channel;
 tauResponse = p.Results.tauResponse;
 tauSmooth = p.Results.tauSmooth;
 profile = p.Results.profile;
-direction = p.Results.direction;
+direction = lower(p.Results.direction);
 visualize = p.Results.visualize;
 
 
