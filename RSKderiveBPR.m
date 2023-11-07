@@ -135,19 +135,19 @@ for k=1:n_paros,
         temp_short_name = 'bpr_09';
         temp_long_name  = 'BPR temperature';
         temp_units      = '°C';
-        temp_unitsPlainText = 'Degree_C';
+        temp_unitsPlainText = 'Degrees_C';
 
       case 'baro01'
         temp_short_name = 'baro03';
         temp_long_name  = 'Barometer temperature';
         temp_units      = '°C';
-        temp_unitsPlainText = 'Degree_C';
+        temp_unitsPlainText = 'Degrees_C';
 
       case 'peri03'
         temp_short_name = 'bpr_09';
         temp_long_name  = 'BPR temperature';
         temp_units      = '°C';
-        temp_unitsPlainText = 'Degree_C';
+        temp_unitsPlainText = 'Degrees_C';
     end
 
     % enumerate the BPR long names when multiple sensors are present
