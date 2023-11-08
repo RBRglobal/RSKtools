@@ -16,6 +16,11 @@ function RSK = RSKopen(fname, varargin)
 % but you might need to compile another version.  The mksqlite-src
 % directory contains everything you need and some instructions from the
 % original author. You can also find the source through Google.
+% 
+% Please note that the hidden-channel data is accessible only when it is
+% available in the RSK table. For the RSK with the type of EPdesktop, hidden-
+% channel data is not stored in RSK file, thus, not readable even with
+% readHiddenChannels = True.
 %
 % Inputs:
 %    [Required] - fname - Filename of the RSK database.

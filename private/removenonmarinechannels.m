@@ -37,17 +37,17 @@ isBPR = isfield(RSK,'instruments') && isfield(RSK.instruments,'model') && strncm
 if ~strcmpi(RSK.dbInfo(end).type, 'EPdesktop') && ~isCoda && isfield(RSK,'instrumentChannels')     
     instrumentChannels = RSK.instrumentChannels;
     if isfield(instrumentChannels,'channelStatus')              
-        isDerived = logical(bitget([instrumentChannels.channelStatus],3));       
-        isHidden = logical(bitget([instrumentChannels.channelStatus],1));          
+        isDerived = logical(bitget([instrumentChannels.channelStatus],3)); % Check the 4th bit (0x04)       
+        isHidden = logical(bitget([instrumentChannels.channelStatus],1)); % Check the 2nd bit (0x01)
         if RSK.toolSettings.readHiddenChannels || isBPR
             isRemoved = isDerived;
         else
             isRemoved = isDerived | isHidden;
         end  
         RSK.channels(isRemoved) = [];
+        RSK.instrumentChannels(isRemoved) = [];
     end
 end
 
 end
-
 
