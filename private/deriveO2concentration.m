@@ -51,10 +51,17 @@ if ~any(O2SCol)
     RSKerror('RSK file does not contain any O2 saturation channel.')
 end
 
+switch unit
+    case 'µmol/l'
+        unitPlainText = 'umol/l';
+    otherwise
+        unitPlainText = unit;
+end
+
 castidx = getdataindex(RSK);
 for c = O2SCol    
     suffix = sum(strncmpi('Dissolved O2',{RSK.channels.longName},12)) + 1;
-    RSK = addchannelmetadata(RSK, 'ddox00', ['Dissolved O2' num2str(suffix)], unit);
+    RSK = addchannelmetadata(RSK, 'shortName','ddox00','longName', ['Dissolved O2' num2str(suffix)], 'units',unit, 'unitsPlainText',unitPlainText);
     O2CCol = getchannelindex(RSK, ['Dissolved O2' num2str(suffix)]);
     
     for ndx = castidx

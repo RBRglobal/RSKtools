@@ -61,7 +61,7 @@
 %   RSKderiveSA             - derive absolute salinity
 %   RSKderivesoundspeed     - derive speed of sound in seawater
 %   RSKderiveBPR            - derive temperature and pressure from bottom pressure recorder (BPR) period data
-%   RSKderiveA0A            - correct RBRquartz³ BPR|zero pressure data for drift using the A-zero-A method
+%   RSKderiveA0A            - correct RBRquartzÂ³ BPR|zero pressure data for drift using the A-zero-A method
 %   RSKcalculateCTlag       - estimate optimal conductivity shift relative to temperature
 %   RSKalignchannel         - align a channel in time using a specified lag
 %   RSKbinaverage           - bin average the profile data by reference channel intervals

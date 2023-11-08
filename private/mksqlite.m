@@ -5,7 +5,7 @@
 %
 % Genereller Aufruf:
 %  dbid = mksqlite([dbid, ] SQLBefehl [, Argument])
-%    Der Parameter dbid ist optional und wird nur dann benötigt, wenn mit
+%    Der Parameter dbid ist optional und wird nur dann benÃ¶tigt, wenn mit
 %    mehreren Datenbanken gleichzeitig gearbeitet werden soll. Wird dbid
 %    weggelassen, so wird automatisch die Datenbank Nr. 1 verwendet.
 %
@@ -13,11 +13,11 @@
 %  mksqlite('open', 'datenbankdatei')
 % oder
 %  dbid = mksqlite(0, 'open', 'datenbankdatei')
-% Öffnet die Datenbankdatei mit dem Dateinamen "datenbankdatei". Wenn eine
+% Ã–ffnet die Datenbankdatei mit dem Dateinamen "datenbankdatei". Wenn eine
 % solche Datei nicht existiert wird sie angelegt.
-% Wenn eine dbid angegeben wird und diese sich auf eine bereits geöffnete
-% Datenbank bezieht, so wird diese vor Befehlsausführung geschlossen. Bei
-% Angabe der dbid 0 wird die nächste freie dbid zurück geliefert.
+% Wenn eine dbid angegeben wird und diese sich auf eine bereits geÃ¶ffnete
+% Datenbank bezieht, so wird diese vor BefehlsausfÃ¼hrung geschlossen. Bei
+% Angabe der dbid 0 wird die nÃ¤chste freie dbid zurÃ¼ck geliefert.
 %
 %  mksqlite('close')
 % oder
@@ -31,19 +31,19 @@
 %  mksqlite('version mex')                 (1
 % oder
 %  version = mksqlite('version mex')       (2
-% Gibt die Version von mksqlite in der Ausgabe (1), oder als String (2) zurück.
+% Gibt die Version von mksqlite in der Ausgabe (1), oder als String (2) zurÃ¼ck.
 %
 %
 %  mksqlite('version sql')                 (1
 % oder
 %  version = mksqlite('version sql')       (2
 % Gibt die Version der verwendeten SQLite Engine in der Ausgabe (1),
-% oder als String (2) zurück.
+% oder als String (2) zurÃ¼ck.
 %
 %  mksqlite('SQL-Befehl')
 % oder
 %  mksqlite(dbid, 'SQL-Befehl')
-% Führt SQL-Befehl aus.
+% FÃ¼hrt SQL-Befehl aus.
 %
 % Beispiel:
 %  mksqlite('open', 'testdb.db3');
@@ -61,23 +61,23 @@
 % =====================================================================
 % Parameter binding:
 % Die SQL Syntax erlaubt die Verwendung von Parametern, die vorerst nur
-% durch Platzhalter gekennzeichnet und durch nachträgliche Argumente
-% mit Inhalten gefüllt werden.
+% durch Platzhalter gekennzeichnet und durch nachtrÃ¤gliche Argumente
+% mit Inhalten gefÃ¼llt werden.
 % Erlaubte Platzhalter in SQLlite sind: ?, ?NNN, :NNN, $NAME, @NAME
-% Ein Platzhalter kann nur für einen Wert (value) stehen, nicht für
+% Ein Platzhalter kann nur fÃ¼r einen Wert (value) stehen, nicht fÃ¼r
 % einen Befehl, Spaltennamen, Tabelle, usw.
 %
 % Beispiel:
 %  mksqlite( 'insert vorname, nachname, ort into Adressbuch values (?,?,?)', ...
 %            'Paul', 'Meyer', 'Muenchen' );
 %
-% Statt einer Auflistung von Argumenten, darf auch ein CellArray übergeben
-% werden, dass die Argumente enthält.
-% Werden weniger Argumente übergeben als benötigt, werden die verbleibenden
-% Parameter mit NULL belegt. Werden mehr Argumente übergeben als
-% benötigt, bricht die Funktion mit einer Fehlermeldung ab.
-% Wenn statt dessen mit den übrigen Argumenten ein impliziter erneuter Aufruf
-% ausgeführt werden soll, so muss das so genannte Parameter Wrapping aktiviert
+% Statt einer Auflistung von Argumenten, darf auch ein CellArray Ã¼bergeben
+% werden, dass die Argumente enthÃ¤lt.
+% Werden weniger Argumente Ã¼bergeben als benÃ¶tigt, werden die verbleibenden
+% Parameter mit NULL belegt. Werden mehr Argumente Ã¼bergeben als
+% benÃ¶tigt, bricht die Funktion mit einer Fehlermeldung ab.
+% Wenn statt dessen mit den Ã¼brigen Argumenten ein impliziter erneuter Aufruf
+% ausgefÃ¼hrt werden soll, so muss das so genannte Parameter Wrapping aktiviert
 % werden:
 % mksqlite('param_wrapping', 0|1)
 % Ein Argument darf ein realer numerischer Wert (Skalar oder Array)
@@ -92,11 +92,11 @@
 %  data_sql = reshape( data_sql, 10, 15 );
 %
 % BLOBs werden immer als Vektor aus uint8 Werten in der Datenbank abgelegt.
-% Um wieder ursprüngliche Datenformate (z.B. double) und Dimensionen
+% Um wieder ursprÃ¼ngliche Datenformate (z.B. double) und Dimensionen
 % der Matrix zu erhalten muss explizit typecast() und reshape() aufgerufen werden.
 % (Siehe hierzu auch das Beispiel "sqlite_test_bind.m")
 % Wahlweise kann diese Information (Typisierung) im BLOB hinterlegt werden.
-% Die geschilderte Nachbearbeitung ist dann zwar nicht mehr nötig, u.U. ist die
+% Die geschilderte Nachbearbeitung ist dann zwar nicht mehr nÃ¶tig, u.U. ist die
 % Datenbank jedoch nicht mehr kompatibel zu anderer Software!
 % Die Typisierung kann mit folgendem Befehl aktiviert/deaktiviert werden:
 %
@@ -105,9 +105,9 @@
 %
 % (Siehe auch Beispiel "sqlite_test_bind_typed.m")
 % Typisiert werden nur numerische Arrays und Vektoren. Strukturen, Cellarrays
-% und komplexe Daten müssen vorher konvertiert werden. Matlab ist in der
-% Lage diese Konvertierung durch undokumentierte Funktionen zu übernehmen:
-% getByteStreamFromArray() und getArrayFromByteStream(). Die Funktionalität
+% und komplexe Daten mÃ¼ssen vorher konvertiert werden. Matlab ist in der
+% Lage diese Konvertierung durch undokumentierte Funktionen zu Ã¼bernehmen:
+% getByteStreamFromArray() und getArrayFromByteStream(). Die FunktionalitÃ¤t
 % wird durch folgenden Befehl aktiviert:
 %
 %   mksqlite ( 'typedBLOBs', 2); % erweitertes Aktivieren
@@ -115,8 +115,8 @@
 %
 %
 % Die Daten in einem BLOB werden entweder unkomprimiert (Standard) oder komprimiert
-% abgelegt. Eine automatische Komprimierung der Daten ist nur für typisierte BLOBs
-% (s.o.) zulässig und muss zuvor aktiviert werden:
+% abgelegt. Eine automatische Komprimierung der Daten ist nur fÃ¼r typisierte BLOBs
+% (s.o.) zulÃ¤ssig und muss zuvor aktiviert werden:
 %
 %   mksqlite( 'compression', 'lz4', 9 ); % Maximale Kompression aktivieren (0=aus)
 %
@@ -125,22 +125,22 @@
 % Zur Komprimierung wird z.B. BLOSC (http://blosc.pytables.org/trac) verwendet.
 % Nach dem Komprimieren der Daten werden sie erneut entpackt und mit dem
 % Original verglichen. Weichen die Daten ab, wird eine entsprechende Fehlermeldung
-% ausgegeben. Wenn diese Funktionalität nicht gewünscht ist (Daten werden ungeprüft
+% ausgegeben. Wenn diese FunktionalitÃ¤t nicht gewÃ¼nscht ist (Daten werden ungeprÃ¼ft
 % gespeichert), kann sie auch deaktiviert werden:
 %
 %   mksqlite( 'compression_check', 0 ); % Check deaktivieren (1=aktivieren)
 %
-% Kompatibilität:
-% Komprimiert abgelegte BLOBs können Sie nicht mit einer älteren Version von
+% KompatibilitÃ¤t:
+% Komprimiert abgelegte BLOBs kÃ¶nnen Sie nicht mit einer Ã¤lteren Version von
 % mksqlite abrufen, es kommt dann zu einer Fehlermeldung. Unkomprimierte BLOBs
-% hingegen können auch mit der Vorgängerversion abgerufen werden.
-% Mit der Vorgängerversion gespeicherte BLOBs können Sie natürlich auch mit dieser
+% hingegen kÃ¶nnen auch mit der VorgÃ¤ngerversion abgerufen werden.
+% Mit der VorgÃ¤ngerversion gespeicherte BLOBs kÃ¶nnen Sie natÃ¼rlich auch mit dieser
 % Version abrufen.
 %
 % Anmerkungen zur Kompressionsrate:
-% Die erzielbaren Kompressionsraten hängen stark vom Inhalt der Variablen ab.
-% Obwohl BLOSC für die Verwendung von Zahldatenformaten ausgelegt ist, ist die
-% Kompressionsrate für randomisierte Zahlen (double) schlecht (~95%).
+% Die erzielbaren Kompressionsraten hÃ¤ngen stark vom Inhalt der Variablen ab.
+% Obwohl BLOSC fÃ¼r die Verwendung von Zahldatenformaten ausgelegt ist, ist die
+% Kompressionsrate fÃ¼r randomisierte Zahlen (double) schlecht (~95%).
 % Wenn viele gleiche Zahlen, z.B. durch Quantisierung, vorliegen wird die
 % Kompressionsrate deutlich besser ausfallen...
 %
@@ -148,83 +148,83 @@
 % "QLIN16":
 % QLIN16 ist ein verlustbehaftetes Kompressionsverfahren. Die Daten werden
 % linear quantisiert (in 65529 Stufen diskretisiert) und als 16-Bit Wert
-% gespeichert. Die Null, sowie Infinity und NaN können überdies verwendet
+% gespeichert. Die Null, sowie Infinity und NaN kÃ¶nnen Ã¼berdies verwendet
 % werden, da sie als spezielle Zahl (65529..65535) abgelegt werden.
-% Unterschiedliche Kompressionsraten werden nicht unterstützt, sie sollte
-% für diesen Kompressor immer auf 1 gesetzt werden.
+% Unterschiedliche Kompressionsraten werden nicht unterstÃ¼tzt, sie sollte
+% fÃ¼r diesen Kompressor immer auf 1 gesetzt werden.
 %
 % "QLOG16":
-% Arbeitet wie QLIN16, die Quantisierung erfolgt jedoch über die
+% Arbeitet wie QLIN16, die Quantisierung erfolgt jedoch Ã¼ber die
 % logarithmierten Werte, daher sind hier keine negativen Werte erlaubt.
 % Null, NaN und Infinity werden trotzdem akzeptiert.
-% Unterschiedliche Kompressionsraten werden auch hier nicht unterstützt,
+% Unterschiedliche Kompressionsraten werden auch hier nicht unterstÃ¼tzt,
 % sie sollten ebenfalls immer auf 1 gesetzt werden.
 %
 % =======================================================================
 %
-% Steuerung der Rückgabewerte von Queries
+% Steuerung der RÃ¼ckgabewerte von Queries
 %
-% Neben der beschrieben Aufrufform der Art result = mksqlite(...) können
-% zwei weitere Ergebnisse abgefragt werden, die häufig gefragt sind:
+% Neben der beschrieben Aufrufform der Art result = mksqlite(...) kÃ¶nnen
+% zwei weitere Ergebnisse abgefragt werden, die hÃ¤ufig gefragt sind:
 % 1. Die Anzahl der Zeilen  (rowcount)
-% 2. Die original Spaltenüberschriften der Tabelle (colnames)
-% Beide Ergebnisse werden mit dem gewöhnlichen Aufruf bereits übergeben:
+% 2. Die original SpaltenÃ¼berschriften der Tabelle (colnames)
+% Beide Ergebnisse werden mit dem gewÃ¶hnlichen Aufruf bereits Ã¼bergeben:
 % [result,rowcount,colnames] = mksqlite(...)
 %
-% Per Voreinstellung wird ein Strukturarray (array of structs) zurückgegeben.
-% Wahlweise sind insgesamt drei Rückgabetypen möglich:
+% Per Voreinstellung wird ein Strukturarray (array of structs) zurÃ¼ckgegeben.
+% Wahlweise sind insgesamt drei RÃ¼ckgabetypen mÃ¶glich:
 % (0) array of structs (Vorgabe)
 % (1) struct of arrays
 % (2) cell matrix
-% Die Voreinstellung (n=0) kann mit folgendem Befehl geändert werden:
+% Die Voreinstellung (n=0) kann mit folgendem Befehl geÃ¤ndert werden:
 % mksqlite( 'result_type', n );
 % (see sqlite_test_result_types.m)
 %
 % =======================================================================
 %
 % Builtin SQL Funktionen:
-% mksqlite bietet zusätzliche SQL Funktionen neben der bekannten "core functions"
+% mksqlite bietet zusÃ¤tzliche SQL Funktionen neben der bekannten "core functions"
 % wie replace,trim,abs,round,...
 % In dieser Version werden 10 weitere Funktionen angeboten:
 %   * pow(x,y):
 %     Berechnet x potenziert um den Exponenten y. Ist der Zahlenwert des Ergebnisses
-%     nicht darstellbar ist der Rückgabewert NULL.
+%     nicht darstellbar ist der RÃ¼ckgabewert NULL.
 %   * lg(x):
 %     Berechnet den dekadischen Logarithmus von x. Ist der Zahlenwert des Ergebnisses
-%     nicht darstellbar ist der Rückgabewert NULL.
+%     nicht darstellbar ist der RÃ¼ckgabewert NULL.
 %   * ln(x):
-%     Berechnet den natürlichen Logarithmus von x. Ist der Zahlenwert des Ergebnisses
-%     nicht darstellbar ist der Rückgabewert NULL.
+%     Berechnet den natÃ¼rlichen Logarithmus von x. Ist der Zahlenwert des Ergebnisses
+%     nicht darstellbar ist der RÃ¼ckgabewert NULL.
 %   * exp(x):
 %     Berechnet die Potenz der Basis e um den Exponenten x. Ist der Zahlenwert des Ergebnisses
-%     nicht darstellbar ist der Rückgabewert NULL.
+%     nicht darstellbar ist der RÃ¼ckgabewert NULL.
 %   * regex(str,pattern):
-%     Ermittelt den ersten Teilstring von str, der dem Regulären Ausdruck pattern
+%     Ermittelt den ersten Teilstring von str, der dem RegulÃ¤ren Ausdruck pattern
 %     entspricht.
 %   * regex(str,pattern,repstr):
-%     Ermittelt den ersten Teilstring von str, der dem Regulären Ausdruck pattern
-%     entspricht. Der Rückgabewert wird jedoch durch die neue Zusammensetzungsvorschrift
+%     Ermittelt den ersten Teilstring von str, der dem RegulÃ¤ren Ausdruck pattern
+%     entspricht. Der RÃ¼ckgabewert wird jedoch durch die neue Zusammensetzungsvorschrift
 %     repstr gebildet.
 %     (mksqlite verwendet die perl kompatible regex engine "DEELX".
-%     Weiterführende Informationen siehe www.regexlab.com oder wikipedia)
+%     WeiterfÃ¼hrende Informationen siehe www.regexlab.com oder wikipedia)
 %   * md5(x):
 %     Es wird der MD5 Hashing Wert von x berechnet und ausgegeben.
 %   * bdcpacktime(x):
 %     Berechnet die erforderliche Zeit um x mit dem aktuellen Kompressor
 %     und der eingestellten Konpression zu packen (Nettozeit)
 %   * bdcunpacktime(x):
-%     Das Äquivalent zu bdcpacktime(x).
+%     Das Ã„quivalent zu bdcpacktime(x).
 %   * bdcratio(x):
 %     Berechnet den Kompressionsfaktor, bezogen auf x und die derzeit
 %     eingestellte Kompression.
 %
 % Die Verwendung von regex in Kombination mit parametrischen Parametern bieten eine
-% besonders effiziente Möglichkeit komplexe Abfragen auf Textinhalte anzuwenden.
+% besonders effiziente MÃ¶glichkeit komplexe Abfragen auf Textinhalte anzuwenden.
 % Beispiel:
 %   mksqlite( [ 'SELECT REGEX(field1,"[FMA][XYZ]MR[VH][RL]") AS re_field FROM Table ', ...
 %               'WHERE REGEX(?,?,?) NOT NULL' ], 'field2', '(\\d{5})_(.*)', '$1' );
 %
-% (siehe auch test_regex.m für weitere Beispiele...)
+% (siehe auch test_regex.m fÃ¼r weitere Beispiele...)
 %
 % =======================================================================
 %
