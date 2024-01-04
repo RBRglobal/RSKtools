@@ -54,8 +54,8 @@ rsk = RSKsmooth(rsk,'channel',{'Conductivity','Temperature'},'windowLength',5);
     * `pathtool` and manually add RSKtools directory
 * Type `help RSKtools` to get an overview and take a look at the examples.
 * Read the [RSKtools User Manual](https://docs.rbr-global.com/rsktools).
-* Check out [Getting started](https://rbr-global.com/wp-content/uploads/2020/05/Getting_Started.pdf)
-  and [Post-processing](https://rbr-global.com/wp-content/uploads/2020/05/PostProcessing.pdf) for a quick start.
+* Check out [Getting started](https://rbr-global.com/wp-content/uploads/2024/01/GettingStarted.pdf)
+  and [Post-processing](https://rbr-global.com/wp-content/uploads/2024/01/PostProcessing.pdf) for a quick start.
 
 ## A note on calculation of salinity
 
