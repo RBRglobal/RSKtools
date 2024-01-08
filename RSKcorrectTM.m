@@ -77,7 +77,7 @@ alpha = p.Results.alpha;
 beta = p.Results.beta;
 gamma = p.Results.gamma;
 profile = p.Results.profile;
-direction = p.Results.direction;
+direction = lower(p.Results.direction);
 visualize = p.Results.visualize;
 
 

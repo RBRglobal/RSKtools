@@ -39,7 +39,7 @@ function RSK = RSKcreate(varargin)
 %               39.9873,   16.2648,   10.1266;
 %               39.9887,   16.2553,   10.1247];
 %    channel = {'Conductivity','Temperature','Pressure'};
-%    unit = {'mS/cm','°C','dbar'};
+%    unit = {'mS/cm','Â°C','dbar'};
 %    rsk = RSKcreate('tstamp',tstamp,'values',values,...
 %                    'channel',channel,'unit',unit);
 %

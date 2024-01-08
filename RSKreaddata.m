@@ -63,8 +63,8 @@ end
 if isempty(t2)
     t2 = RSK.epochs.endTime;
 end
-t1 = datenum2rsktime(t1);
-t2 = datenum2rsktime(t2);
+t1 = round(datenum2rsktime(t1));
+t2 = round(datenum2rsktime(t2));
 
 if t2 <= t1
     RSKerror('The end time (t2) must be greater (later) than the start time (t1).')

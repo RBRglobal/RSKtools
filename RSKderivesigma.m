@@ -79,7 +79,8 @@ end
 Tcol = getchannelindex(RSK, 'Temperature');
 [Scol,SPcol] = getchannel_S_SP_index(RSK);
 
-RSK = addchannelmetadata(RSK, 'dden00', 'Density Anomaly', 'kg/m³');
+RSK = addchannelmetadata(RSK, 'shortName','dden00', 'longName','Density Anomaly','units', 'kg/mÂ³', 'unitsPlainText','kg.m-3');
+
 DAcol = getchannelindex(RSK, 'Density Anomaly');
 
 castidx = getdataindex(RSK);

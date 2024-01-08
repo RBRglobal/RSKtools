@@ -14,7 +14,7 @@ function RSK = RSKderiveO2(RSK, varargin)
 % R.F. Weiss, The solubility of nitrogen, oxygen and argon in water and 
 % seawater, Deep-Sea Res., 17 (1970), pp. 721-735
 %
-% H.E. García, L.I. Gordon, Oxygen solubility in seawater: Better fitting 
+% H.E. GarcÃ­a, L.I. Gordon, Oxygen solubility in seawater: Better fitting 
 % equations, Limnol. Oceanogr., 37 (6) (1992), pp. 1307-1312
 %
 % Inputs: 
@@ -26,7 +26,7 @@ function RSK = RSKderiveO2(RSK, varargin)
 %                       'concentration'.
 %    
 %                 unit - Unit of derived O2 concentration. Valid inputs 
-%                       include µmol/l, ml/l and mg/l. Default is µmol/l.
+%                       include Âµmol/l, ml/l and mg/l. Default is Âµmol/l.
 %                       Only effective when toDerive is concentration.
 %
 % Outputs:
@@ -46,18 +46,18 @@ function RSK = RSKderiveO2(RSK, varargin)
 validToDerive = {'concentration','saturation'};
 checkToDerive = @(x) any(validatestring(x,validToDerive));
 
-validUnits = {'µmol/l', 'ml/l','mg/l'};
+validUnits = {'Âµmol/l', 'ml/l','mg/l'};
 checkUnit = @(x) any(validatestring(x,validUnits));
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'toDerive', 'concentration', checkToDerive);
-addParameter(p, 'unit', 'µmol/l', checkUnit);
+addParameter(p, 'unit', 'Âµmol/l', checkUnit);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
-toDerive = p.Results.toDerive;
-unit = p.Results.unit;
+toDerive = lower(p.Results.toDerive);
+unit = lower(p.Results.unit);
 
 
 checkDataField(RSK)

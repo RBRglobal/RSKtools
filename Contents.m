@@ -1,12 +1,12 @@
 % RSKTOOLS
-% Version 3.5.3 2021-09-22
+% Version 3.6.0 2024-01-04
 %
 % 1.  This toolbox depends on the presence of a functional mksqlite
 % library.  We have included a couple of versions here for Windows (32 bit/
 % 64 bit), Linux (64 bit) and Mac (64 bit).  If you might need to compile
 % another version, the source code can be downloaded from 
 % https://sourceforge.net/projects/mksqlite/files/. RSKtools currently uses
-% mksqlite Version 2.5.
+% mksqlite Version 2.16.
 %
 % 2.  Opening an RSK file.  Use RSKopen with a filename as the argument:
 %
@@ -61,7 +61,8 @@
 %   RSKderiveSA             - derive absolute salinity
 %   RSKderivesoundspeed     - derive speed of sound in seawater
 %   RSKderiveBPR            - derive temperature and pressure from bottom pressure recorder (BPR) period data
-%   RSKderiveA0A            - correct RBRquartz³ BPR|zero pressure data for drift using the A-zero-A method
+%   RSKderiveA0A            - correct RBRquartzÂ³ BPR|zero pressure data for drift using the A-zero-A method
+%   RSKderiveAPT            - derive temperature and accelerations from APT accelerations period and temperature period
 %   RSKcalculateCTlag       - estimate optimal conductivity shift relative to temperature
 %   RSKalignchannel         - align a channel in time using a specified lag
 %   RSKbinaverage           - bin average the profile data by reference channel intervals

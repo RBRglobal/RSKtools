@@ -22,7 +22,7 @@ function RSK = CSV2RSK(fname,varargin)
 % Note: The header of the csv file must follow exactly the format below to
 % make this function work:
 %
-% "Time (ms)","Conductivity (mS/cm)","Temperature (°C)","Pressure (dbar)"
+% "Time (ms)","Conductivity (mS/cm)","Temperature (Â°C)","Pressure (dbar)"
 % 1564099200000,49.5392,21.8148,95.387
 % 1564099200167,49.5725,21.8453,95.311
 % 1564099200333,49.5948,21.8752,95.237

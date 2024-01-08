@@ -7,7 +7,7 @@ function RSK = deriveO2saturation(RSK)
 %
 % Inputs: 
 %    RSK - Structure containing measured O2 concentration in unit of
-%          µmol/l, ml/l or mg/l.
+%          Âµmol/l, ml/l or mg/l.
 %
 % Outputs:
 %    RSK - Structure containing derived O2 saturation in unit of %.
@@ -38,7 +38,7 @@ end
 TCol = getchannelindex(RSK,'Temperature');
 SCol = getchannelindex(RSK,'Salinity');
 O2CCol = find(strncmpi({RSK.channels.longName},'Dissolved O2',12) & ...
-         ismember({RSK.channels.units},{'µmol/l', 'ml/l','mg/l'}));
+         ismember({RSK.channels.units},{'Âµmol/l', 'ml/l','mg/l'}));
 
 if ~any(O2CCol)
     RSKerror('RSK file does not contain any O2 concentration channel.')
@@ -47,7 +47,7 @@ end
 castidx = getdataindex(RSK);
 for c = O2CCol    
     suffix = sum(strncmpi('Dissolved O2',{RSK.channels.longName},12)) + 1;
-    RSK = addchannelmetadata(RSK, 'ddox01', ['Dissolved O2' num2str(suffix)], '%');
+    RSK = addchannelmetadata(RSK, 'shortName','ddox01', 'longName',['Dissolved O2' num2str(suffix)], 'units','%', 'unitsPlainText','%');
     O2SCol = getchannelindex(RSK, ['Dissolved O2' num2str(suffix)]);
     
     for ndx = castidx
@@ -77,14 +77,14 @@ function oxsat = con2sat_GG(oxcon, temp, sal, unit)
     coef = exp(coef);
 
     switch unit
-        case 'µmol/l'
+        case 'Âµmol/l'
             oxsat = (2.2414) * oxcon ./ coef; 
         case 'ml/l'
             oxsat = (2.2414/44.659) * oxcon ./ coef; 
         case 'mg/l'
             oxsat = (1.4276 * 2.2414/44.659) * oxcon ./ coef;
         otherwise
-            RSKerror('O2 concentration channel must be in unit of µmol/l, ml/l or mg/l.')
+            RSKerror('O2 concentration channel must be in unit of Âµmol/l, ml/l or mg/l.')
     end        
 end
 

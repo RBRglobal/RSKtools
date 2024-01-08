@@ -175,7 +175,7 @@ hs_err_pid*
 *.m~
 
 # Compiled MEX binaries (all platforms)
-*.mex*
+#*.mex*
 
 # Simulink Code Generation
 slprj/

@@ -36,7 +36,7 @@ addParameter(p,'direction','up',checkDirection);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
-direction = p.Results.direction;
+direction = lower(p.Results.direction);
 
 
 checkDataField(RSK)

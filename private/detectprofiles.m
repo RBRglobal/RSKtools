@@ -39,7 +39,10 @@ function wwevt = detectprofiles(pressure, timestamp, conductivity, pressureThres
 detectcaststate = 0; % 0 unknown, 1 down, 2 up
 hasC = ~isempty(conductivity);
 
-
+indx = ~(isnan(pressure) | isnan(conductivity))
+pressure = pressure(indx)
+conductivity=conductivity(indx)
+timestamp = timestamp(indx)
 
 %% The Profile Detection
 k = 1;

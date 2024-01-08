@@ -56,9 +56,9 @@ checkSeawaterLibraryExistence(seawaterLibrary)
 Tcol = getchannelindex(RSK, 'Temperature');
 [Scol,SPcol] = getchannel_S_SP_index(RSK);
 
-RSK = addchannelmetadata(RSK, 'buoy00', 'Buoyancy Frequency Squared', '1/s²');
+RSK = addchannelmetadata(RSK, 'shortName','buoy00', 'longName','Buoyancy Frequency Squared','units', '1/sÂ²','unitsPlainText','1.s-2');
 N2col = getchannelindex(RSK, 'Buoyancy Frequency Squared');
-RSK = addchannelmetadata(RSK, 'stbl00', 'Stability', '1/m');
+RSK = addchannelmetadata(RSK, 'shortName','stbl00', 'longName','Stability', 'units','1/m','unitsPlainText','1/m');
 STcol = getchannelindex(RSK, 'Stability');
 
 castidx = getdataindex(RSK);

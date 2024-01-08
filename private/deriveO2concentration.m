@@ -10,7 +10,7 @@ function RSK = deriveO2concentration(RSK, varargin)
 %                       of %.
 %    
 %    [Optional] - unit - Unit of derived O2 concentration. Valid inputs 
-%                       include µmol/l, ml/l and mg/l. Default is µmol/l.
+%                       include Âµmol/l, ml/l and mg/l. Default is Âµmol/l.
 %
 % Outputs:
 %    RSK - Structure containing derived O2 concentration in specified unit.
@@ -26,12 +26,12 @@ function RSK = deriveO2concentration(RSK, varargin)
 % Last revision: 2018-08-31
 
 
-validUnits = {'µmol/l', 'ml/l','mg/l'};
+validUnits = {'Âµmol/l', 'ml/l','mg/l'};
 checkUnit = @(x) any(validatestring(x,validUnits));
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
-addParameter(p, 'unit', 'µmol/l', checkUnit);
+addParameter(p, 'unit', 'Âµmol/l', checkUnit);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -51,10 +51,17 @@ if ~any(O2SCol)
     RSKerror('RSK file does not contain any O2 saturation channel.')
 end
 
+switch unit
+    case 'Âµmol/l'
+        unitPlainText = 'umol/l';
+    otherwise
+        unitPlainText = unit;
+end
+
 castidx = getdataindex(RSK);
 for c = O2SCol    
     suffix = sum(strncmpi('Dissolved O2',{RSK.channels.longName},12)) + 1;
-    RSK = addchannelmetadata(RSK, 'ddox00', ['Dissolved O2' num2str(suffix)], unit);
+    RSK = addchannelmetadata(RSK, 'shortName','ddox00','longName', ['Dissolved O2' num2str(suffix)], 'units',unit, 'unitsPlainText',unitPlainText);
     O2CCol = getchannelindex(RSK, ['Dissolved O2' num2str(suffix)]);
     
     for ndx = castidx
@@ -78,8 +85,8 @@ function oxcon = sat2con_Weiss(oxsat, temp, sal, unit)
     temp = (temp * 1.00024 + 273.15) /100.0;
     oxconmll = oxsat.* exp(a1 + a2 ./ temp + a3 * log(temp) + a4 * temp + sal.* (b1 + b2 * temp + b3 * temp .* temp)) /100.0;     
     switch unit
-        case 'µmol/l'
-            oxcon = 44.659 * oxconmll; % default, convert to µmol/l
+        case 'Âµmol/l'
+            oxcon = 44.659 * oxconmll; % default, convert to Âµmol/l
         case 'ml/l'
             oxcon = oxconmll; % ml/l
         case 'mg/l'
