@@ -16,10 +16,10 @@ function [RSK] = RSKderivesigma(RSK, varargin)
 %    b) When latitude and longitude data are absent, the function will call
 %    SA = gsw_SR_from_SP(salinity) assuming that reference salinity equals
 %    absolute salinity approximately.
-% 2, Calculate potential temperature (pt0) if it doesn't exist
-%    pt0 = gsw_pt0_from_t(absolute salinity,temperature,seapressure)
+% 2, Calculate conservative temperature (CT) if it doesn't exist
+%    CT = gsw_CT_from_t(absolute salinity,temperature,seapressure)
 % 3, Calculate potential density anomaly (sigma0)
-%    sigma0 = gsw_sigma0_pt0_exact(absolute salinity,potential temperature)
+%    sigma0 = gsw_sigma0(absolute salinity,conservative temperature)
 %
 % Note: When geographic information are both available from optional inputs
 % and RSK.data structure, the optional inputs will override. The inputs
@@ -44,7 +44,7 @@ function [RSK] = RSKderivesigma(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-07-22
+% Last revision: 2023-11-08
 
 
 rsksettings = RSKsettings;
@@ -91,7 +91,7 @@ for ndx = castidx
     
     if strcmpi(seawaterLibrary,'TEOS-10')     
         hasSA = any(strcmp({RSK.channels.longName}, 'Absolute Salinity'));
-        hasPT = any(strcmp({RSK.channels.longName}, 'Potential Temperature'));
+        hasCT = any(strcmp({RSK.channels.longName}, 'Conservative Temperature'));
         [lat,lon] = getGeo(RSK,ndx,latitude,longitude);    
         
         if hasSA
@@ -100,13 +100,13 @@ for ndx = castidx
             SA = deriveSA(S,SP,lat,lon);    
         end  
 
-        if hasPT
-            pt0 = RSK.data(ndx).values(:,getchannelindex(RSK,'Potential Temperature'));
+        if hasCT
+            CT = RSK.data(ndx).values(:,getchannelindex(RSK,'Conservative Temperature'));
         else
-            pt0 = gsw_pt0_from_t(SA,T,SP);
+            CT = gsw_CT_from_t(SA,T,SP);
         end
 
-        DA = gsw_sigma0_pt0_exact(SA,pt0);      
+        DA = gsw_sigma0(SA,CT);      
     else
         dens = sw_pden(S,T,SP,0);
         DA = dens - 1000;
