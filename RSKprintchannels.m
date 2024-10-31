@@ -40,10 +40,10 @@ channelTable = channelTable(:,2:end-1);
 channelTable.index = (1:1:height(channelTable))';
 
 % change names
-channelTable.Properties.VariableNames = {'channel','unit','index'};
+channelTable.Properties.VariableNames = {'channel','unit','plain text unit','index'};
 
 % re-order
-channelTable = channelTable(:,[3 1 2]);
+channelTable = channelTable(:,[4 1 2]);
 
 % print to screen
 disp(channelTable)

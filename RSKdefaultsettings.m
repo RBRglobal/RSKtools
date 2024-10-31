@@ -9,7 +9,7 @@ function rsksettings = RSKdefaultsettings
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2024-01-10
+% Last revision: 2024-01-04
 
 rsksettings.RSKtoolsVersion = '3.6.0';
 rsksettings.seawaterLibrary = 'TEOS-10'; 
