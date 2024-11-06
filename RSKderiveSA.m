@@ -68,7 +68,7 @@ end
 
 [Scol,SPcol] = getchannel_S_SP_index(RSK);
 
-RSK = addchannelmetadata(RSK, 'shortName','cnt_00', 'longName','Absolute Salinity', 'units','g/kg', 'unitsPlainText','g/kg'); % nt_00 will need update when Ruskin sets up a shortname for SA
+RSK = addchannelmetadata(RSK, 'shortName','sal_02', 'longName','Absolute Salinity', 'units','g/kg', 'unitsPlainText','g/kg'); 
 SAcol = getchannelindex(RSK, 'Absolute Salinity');
 
 castidx = getdataindex(RSK);
