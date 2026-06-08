@@ -33,7 +33,20 @@ function varargout = RSKplotdata(RSK, varargin)
 %                       argument will not work when pressure and sea
 %                       pressure channels are not available.
 %
-% Output:
+%                 schedules - schedule(s) to plot. Default is 'all'. Can be
+%                       'all', 'default', a label string, a flat cell
+%                       array of labels to apply to all plotted channels,
+%                       or a per-channel cell array such as
+%                       {{'wave'},{'wave','continuous'}}.
+%                       Here 'default' is the reserved generic default
+%                       selector, not a literal label: it resolves to the
+%                       schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
+%
+%                 showLegend - toggle the profile/cast-direction legend on
+%                       and off. Default is true.
+%
+% Outputs:
 %     [Optional] - handles - Line object of the plot.
 %
 %                  axes - Axes object of the plot.
@@ -52,7 +65,7 @@ function varargout = RSKplotdata(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-04-03
+% Last revision: 2026-06-01
 
 
 validDirections = {'down', 'up'};
@@ -64,6 +77,8 @@ addParameter(p, 'channel', 'all');
 addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'showcast', false, @islogical);
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || isnumeric(x) || iscell(x));
+addParameter(p, 'showLegend', true, @islogical);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -71,11 +86,13 @@ channel = p.Results.channel;
 profile = p.Results.profile;
 direction = lower(p.Results.direction);
 showcast = p.Results.showcast;
+schedules = p.Results.schedules;
+showLegend = p.Results.showLegend;
 
 
 checkDataField(RSK)
 
-if length(RSK.data) == 1 && ~isempty(profile) && ~isfield(RSK.data,'direction')
+if length(RSK.dataArrays{1}) == 1 && ~isempty(profile) && ~isfield(RSK.dataArrays{1},'direction')
     RSKerror('RSK structure does not contain any profiles, use RSKreadprofiles or RSKtimeseries2profiles.')
 end
 
@@ -85,6 +102,9 @@ end
 
 chanCol = [];
 channels = cellchannelnames(RSK, channel);
+
+scheduleCell = resolveplotschedules(RSK, schedules, numel(channels));
+
 for chan = channels
     chanCol = [chanCol getchannelindex(RSK, chan{1})];
 end
@@ -98,7 +118,7 @@ if showcast
         spCol = getchannelindex(RSK,'Sea Pressure');
     end    
     
-    if length(RSK.data) ~= 1;
+    if length(RSK.dataArrays{1}) ~= 1;
         RSKerror('RSK structure must be time series for showcast, use RSKreaddata.')
     end
     if ~isfield(RSK,'regionCast') || ~isfield(RSK,'profiles')
@@ -116,18 +136,69 @@ if size(castidx,2) ~= 1
 end
 
 
-[handles,axes] = channelsubplots(RSK, 'data', 'chanCol', chanCol, 'castidx', castidx);
+% [handles,axes] = channelsubplots(RSK, 'data', 'chanCol', chanCol, 'castidx', castidx);
+if isempty(chanCol)
+    chanCol = 1:size(RSK.dataArrays{1}(castidx).values,2);
+end
+numchannels = length(chanCol);
 
-if isfield(RSK.data,'profilenumber') && isfield(RSK.data,'direction');
-    legend(['Profile ' num2str(RSK.data(castidx).profilenumber) ' ' RSK.data(castidx).direction 'cast']);
+n = 1;
+handleIndex = 1;
+prevXLim = []; % Store the previous subplot's x-axis limits
+
+for chan = chanCol   
+    subplot(numchannels,1,n)
+    hasValidData = false; % Flag to check if valid data was plotted
+
+    for s = scheduleCell{n}
+        data = RSK.dataArrays{s};
+        
+        if ~all(isnan(data(castidx).values(:, chan)))
+            handles(handleIndex) = plot(data(castidx).tstamp, data(castidx).values(:, chan), '-');
+            hold on;
+            hasValidData = true;
+            handleIndex = handleIndex + 1;
+        end
+    end
+    
+    % If all values are NaN, set x-axis to match previous subplot
+    if ~hasValidData && ~isempty(prevXLim)
+        xlim(prevXLim);
+    else
+        prevXLim = xlim; % Store the x-axis limits of the current subplot
+    end
+
+    hold off;
+    title(RSK.channels(chan).longName);
+    ylabel(RSK.channels(chan).units);
+    axes(n) = gca;
+    
+    % Reverse YDir for depth channel
+    if strcmpi(RSK.channels(chan).longName, 'Depth')
+        set(axes(n), 'YDir', 'reverse');
+    end
+    
+    datetick('x');
+    n = n + 1;
+end
+
+
+% linkaxes(axes,'x');
+% yl = ylim; 
+% axis tight  
+% ylim(yl); 
+shg
+
+if showLegend && isfield(RSK.dataArrays{1},'profilenumber') && isfield(RSK.dataArrays{1},'direction');
+    legend(['Profile ' num2str(RSK.dataArrays{1}(castidx).profilenumber) ' ' RSK.dataArrays{1}(castidx).direction 'cast']);
 end
 
 if showcast
     try
-        subplotShowcast(RSK,pCol,chanCol,axes)
+        subplotShowcast(RSK,pCol,chanCol,axes,showLegend)
     catch
         try
-            subplotShowcast(RSK,spCol,chanCol,axes)
+            subplotShowcast(RSK,spCol,chanCol,axes,showLegend)
         catch
             RSKwarning('No pressure or sea pressure channel is specified or available for showcast')
         end
@@ -142,9 +213,9 @@ else
 end
 
 %% nested function
-function subplotShowcast(RSK,COL,chanCol,axes)
+function subplotShowcast(RSK,COL,chanCol,axes,showLegend)
     
-    pmax = max(RSK.data.values(:,COL));
+    pmax = max(RSK.dataArrays{1}.values(:,COL));
     
     % Construct vectors of patch vertices from RSK.profiles
     dstart = [RSK.profiles.downcast.tstart]';
@@ -162,10 +233,11 @@ function subplotShowcast(RSK,COL,chanCol,axes)
     hPatch(2) = patch([ustart ; uend ; uend ; ustart],[upmin ; upmin ; upmax ; upmax],0.6*ones(1,3),'parent',axes(COL == chanCol));
     alpha(hPatch(1),0.2);
     alpha(hPatch(2),0.2);
-    [~, L] = legend(hPatch,'downcast','upcast');
-    PatchInLegend = findobj(L, 'type', 'patch');
-    set(PatchInLegend, 'facea', 0.2);
+    if showLegend
+        [~, L] = legend(hPatch,'downcast','upcast');
+        PatchInLegend = findobj(L, 'type', 'patch');
+        set(PatchInLegend, 'facea', 0.2);
+    end
 end
-
 
 end

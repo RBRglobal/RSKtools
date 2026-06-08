@@ -1,5 +1,5 @@
 % RSKTOOLS
-% Version 3.6.0 2024-01-04
+% Version 3.7.0 2026-06-08
 %
 % 1.  This toolbox depends on the presence of a functional mksqlite
 % library.  We have included a couple of versions here for Windows (32 bit/
@@ -43,7 +43,7 @@
 % User files
 %   RSKopen                 - open an RBR RSK file and read metadata and downsample data
 %   RSKreaddata             - read full dataset from database
-%   RSKreadprofiles         - reads and organized data into a series of profiles
+%   RSKreadprofiles         - reads and organised data into a series of profiles
 %   RSKreadburstdata        - reads burst data for wave file
 %   RSKreadcalibrations     - read the calibrations table of an RSK file
 %   RSKfindprofiles         - detect profile start and end times using pressure and conductivity
@@ -73,7 +73,7 @@
 %   RSKremoveloops          - remove values exceeding a threshold profiling rate and pressure reversals
 %   RSKsmooth               - apply low-pass filter to data
 %   RSKtrim                 - remove or NaN channel data fitting specified criteria
-%   RSKgenerate2D           - grid and organize data into a 2D array (e.g., time x depth)
+%   RSKgenerate2D           - grid and organise data into a 2D array (e.g., time x depth)
 %   RSKcentrebursttimestamp - set the burst timestamps to the centre of each burst period instead of the beginning
 %   RSKplotdata             - plot data as a time series
 %   RSKplotprofiles         - plot depth profiles for each channel
@@ -84,6 +84,7 @@
 %   RSK2CSV                 - write channel data and metadata to one or more CSV files
 %   RSK2ODV                 - write channel data and metadata to one or more ODV files
 %   RSK2RSK                 - write rsk file using current rsk structure
+%   RSK2RSKFULL             - write rsk file with full schema using the original rsk file and the current changes in the rsk structure
 %   RSK2MAT                 - write RSK structure to legacy Ruskin .mat format
 %   RSKcreate               - convert any data into rsk structure
 %   RSKaddchannel           - add a new channel to existing RSK structure
@@ -96,6 +97,7 @@
 %
 % Additional useful files
 %   getchannelindex         - returns column index to the data table given a channel name
+%   channelallnan           - returns true if a channel is entirely NaN (or absent) across all schedules
 %   getdataindex            - returns index into the RSK data array given profile numbers and cast directions
 %   readsamplingperiod      - returns logger sample interval in seconds
 %

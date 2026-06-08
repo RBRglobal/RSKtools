@@ -5,8 +5,8 @@ function RSKprintchannels(RSK)
 %
 % Syntax:  RSKprintchannels(RSK)
 %
-% Inputs: 
-%    RSK - Input RSK structure
+% Inputs:
+%    [Required] - RSK - Input RSK structure
 %
 % Outputs:
 %    Printed channel names and units in MATLAB command window
@@ -14,7 +14,7 @@ function RSKprintchannels(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-05-21
+% Last revision: 2026-04-09
 
 
 if isfield(RSK,'instruments') && isfield(RSK.instruments,'serialID') && ...
@@ -33,17 +33,22 @@ end
 
 channelTable = struct2table(RSK.channels);
 
-% drop channelID and shortname
-channelTable = channelTable(:,2:end-1);
+% Select display columns by name
+displayCols = {'longName', 'units'};
+if ismember('unitsPlainText', channelTable.Properties.VariableNames)
+    displayCols{end+1} = 'unitsPlainText';
+end
+channelTable = channelTable(:, displayCols);
 
 % add index for RSK.data.values
 channelTable.index = (1:1:height(channelTable))';
 
 % change names
-channelTable.Properties.VariableNames = {'channel','unit','plain text unit','index'};
+varNames = [{'channel','unit'}, repmat({'plain text unit'}, 1, length(displayCols)-2), {'index'}];
+channelTable.Properties.VariableNames = varNames;
 
-% re-order
-channelTable = channelTable(:,[4 1 2]);
+% re-order: index first, then channel, then unit
+channelTable = channelTable(:,[end 1 2]);
 
 % print to screen
 disp(channelTable)

@@ -42,6 +42,13 @@ function RSK = RSKcorrecttau(RSK, varargin)
 %                      plotted to show users how the algorithm works. 
 %                      Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
+%
 % Outputs:
 %    RSK - Structure with corrected channel in place of measured channel.
 %
@@ -55,7 +62,7 @@ function RSK = RSKcorrecttau(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-18
+% Last revision: 2026-06-01
 
 
 validDirections = {'down', 'up', 'both'};
@@ -69,6 +76,7 @@ addParameter(p, 'tauSmooth', 0, @isnumeric);
 addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -78,7 +86,10 @@ tauSmooth = p.Results.tauSmooth;
 profile = p.Results.profile;
 direction = lower(p.Results.direction);
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
 
+data = RSK.dataArrays{scheduleId};
 
 checkDataField(RSK)
 
@@ -93,26 +104,27 @@ if isempty(tauResponse)
 end
 
 channelCol = getchannelindex(RSK, channel);
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
 
 if visualize ~= 0; 
-    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); 
+    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId); 
 end
 
-dt = readsamplingperiod(RSK);
+dt = readsamplingperiod(RSK,scheduleId);
 ar = exp(-dt/tauResponse);
 as = exp(-dt/tauSmooth);
 
 for ndx = castidx
-    in = RSK.data(ndx).values(:,channelCol);   
-    intime = RSK.data(ndx).tstamp;
+    in = data(ndx).values(:,channelCol);   
+    intime = data(ndx).tstamp;
     out = correcttau(in, intime, ar, as);   
-    RSK.data(ndx).values(:,channelCol) = out;
+    data(ndx).values(:,channelCol) = out;
+    RSK.dataArrays{scheduleId} = data;
     if visualize ~= 0      
         for d = diagndx;
             if ndx == d;
                 figure
-                doDiagPlot(RSK,raw,'ndx',ndx,'channelidx',channelCol,'fn',mfilename); 
+                doDiagPlot(RSK,raw,'ndx',ndx,'channelidx',channelCol,'fn',mfilename,'scheduleId',scheduleId); 
             end
         end
     end 
@@ -120,8 +132,8 @@ end
 
 
 logdata = logentrydata(RSK, profile, direction);
-logentry = sprintf('%s tau-corrected using tau response time of %1.0f sec and tau smooth time of %1.0f sec on %s. '...
-           , channel, tauResponse, tauSmooth, logdata);
+logentry = sprintf('Schedule %d %s tau-corrected using tau response time of %1.0f sec and tau smooth time of %1.0f sec on %s. '...
+                    ,scheduleId, channel, tauResponse, tauSmooth, logdata);
 RSK = RSKappendtolog(RSK, logentry);
 
 
@@ -137,7 +149,10 @@ function out = correcttau(in, intime, ar, as)
     for j = 2:length(out)
         out(j) = ((1-as)./(1-ar)).*(in_itp(j) - ar*in_itp(j-1)) + as*out(j-1);   
     end
-    out(~ind) = NaN; 
+    out(~ind) = NaN;
 end
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

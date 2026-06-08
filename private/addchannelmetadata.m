@@ -26,7 +26,7 @@ function RSK = addchannelmetadata(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-11-09
+% Last revision: 2023-11-03
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);

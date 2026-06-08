@@ -26,9 +26,18 @@ function [RSK,hasProfile] = RSKfindprofiles(RSK, varargin)
 %                       0.05 mS/cm.  In very fresh water it may help to
 %                       reduce this value.      
 %
-% Output: 
+%                 schedule - schedule to use pressure and conductivity data from.
+%                       Default is 'default', which is a reserved selector,
+%                       not a literal label. It auto-resolves to the
+%                       schedule with the most non-NaN Pressure samples,
+%                       then Sea Pressure, then the generic default
+%                       schedule (most Conductivity, then Temperature,
+%                       then schedule 1). Can also be a schedule name
+%                       (char).
+%
+% Outputs:
 %   RSK - Structure containing profiles field with the profile metadata.
-%         Use RSKreadprofiles to parse and organize the time series into 
+%         Use RSKreadprofiles to parse and organise the time series into 
 %         profiles by applying the start and end times.
 %
 %   hasProfile - logical value to check if given RSK data has profiles or
@@ -44,7 +53,7 @@ function [RSK,hasProfile] = RSKfindprofiles(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-04-10
+% Last revision: 2026-06-01
 
 
 rsksettings = RSKsettings;
@@ -53,29 +62,39 @@ p = inputParser;
 addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'pressureThreshold', rsksettings.pressureThreshold, @isnumeric);
 addParameter(p, 'conductivityThreshold', rsksettings.conductivityThreshold, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 pressureThreshold = p.Results.pressureThreshold;
 conductivityThreshold = p.Results.conductivityThreshold;
+schedule = p.Results.schedule;
 
 
 %% Set up values
 checkDataField(RSK)
+
+if ischar(schedule) && strcmpi(schedule, 'default')
+    scheduleId = resolvedefaultschedulepressure(RSK);
+else
+    scheduleId = resolveschedule(RSK, schedule);
+end
+
+data = RSK.dataArrays{scheduleId};
 
 try
     Pcol = getchannelindex(RSK, 'Pressure');
 catch
     Pcol = getchannelindex(RSK, 'Sea Pressure');
 end
-pressure = RSK.data.values(:, Pcol);
-timestamp = RSK.data.tstamp;
+pressure = data.values(:, Pcol);
+timestamp = data.tstamp;
 
 % If conductivity is present it will be used to detect when the logger is
 % out of the water.
 try
     Ccol = getchannelindex(RSK, 'Conductivity');
-    conductivity = RSK.data.values(:, Ccol);
+    conductivity = data.values(:, Ccol);
 catch
     conductivity = [];
 end
@@ -252,4 +271,3 @@ if length(upstart) ~= length(downstart)
 end
 
 end
-            

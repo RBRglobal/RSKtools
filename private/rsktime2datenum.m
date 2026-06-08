@@ -26,7 +26,7 @@ function dnum = rsktime2datenum(rtime)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-09-17
+% Last revision: 2020-01-03
 
 dnum=unixtime2datenum(rtime/1000);
 

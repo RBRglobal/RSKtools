@@ -21,7 +21,7 @@ function [RSK, isDerived] = removenonmarinechannels(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-11-07
+% Last revision: 2026-03-30
 
 
 p = inputParser;
@@ -37,14 +37,18 @@ isBPR = isfield(RSK,'instruments') && isfield(RSK.instruments,'model') && strncm
 if ~strcmpi(RSK.dbInfo(end).type, 'EPdesktop') && ~isCoda && isfield(RSK,'instrumentChannels')     
     instrumentChannels = RSK.instrumentChannels;
     if isfield(instrumentChannels,'channelStatus')              
-        isDerived = logical(bitget([instrumentChannels.channelStatus],3)); % Check the 4th bit (0x04)       
+        isDerived = logical(bitget([instrumentChannels.channelStatus],3)); % Check the 4th bit (0x04)
         isHidden = logical(bitget([instrumentChannels.channelStatus],1)); % Check the 2nd bit (0x01)
         if RSK.toolSettings.readHiddenChannels || isBPR
             isRemoved = isDerived;
         else
             isRemoved = isDerived | isHidden;
-        end  
-        RSK.channels(isRemoved) = [];
+        end
+        % Remove from channels by matching channelID, since instrumentChannels
+        % may contain entries for channels not present in the channels table.
+        removedChannelIDs = [instrumentChannels(isRemoved).channelID];
+        channelIDs = [RSK.channels.channelID];
+        RSK.channels(ismember(channelIDs, removedChannelIDs)) = [];
         RSK.instrumentChannels(isRemoved) = [];
     end
 end

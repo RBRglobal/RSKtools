@@ -31,7 +31,7 @@ function [handles,axes] = channelsubplots(RSK, field, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-09-26
+% Last revision: 2020-03-27
 
 
 validFields = {'burstData','data','downsample'};

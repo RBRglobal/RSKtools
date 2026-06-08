@@ -1,13 +1,23 @@
 function [RSK, SPcol] = getseapressure(RSK)
 
-%GETSEAPRESSURE - Add sea pressure to RSK and return the column index.
+%GETSEAPRESSURE - Ensure a populated Sea Pressure channel and return its index.
 %
 % Syntax:  [RSK, SPcol] = GETSEAPRESSURE(RSK)
 %
-% Finds the column index of sea pressure if it exists, if not it derives
-% sea pressure and adds it to the RSK structure.
+% Dependency guard for functions that need sea pressure. Sea pressure is
+% trivially derivable from pressure, so:
+%   - if the Sea Pressure channel is ABSENT, it is auto-derived via
+%     RSKderiveseapressure (default atmospheric pressure) and a warning is
+%     issued so the assumed atmospheric pressure is visible;
+%   - if the Sea Pressure channel EXISTS but is entirely NaN (e.g. a
+%     pre-created, not-yet-derived column on v3.0.0+ files), an error is
+%     raised rather than silently overwriting it;
+%   - otherwise the existing column index is returned.
 %
-% Inputs: 
+% Mirrors the sea-pressure branch of the pyRSKtools RSK.requireseapressure
+% helper.
+%
+% Inputs:
 %    RSK - Structure containing the logger metadata and data.
 %
 % Outputs:
@@ -15,16 +25,27 @@ function [RSK, SPcol] = getseapressure(RSK)
 %
 %    SPcol - Channel index for sea pressure.
 %
+% See also: channelallnan, requiresalinity, RSKderiveseapressure.
+%
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-20
+% Last revision: 2026-05-29
 
-try
-    SPcol = getchannelindex(RSK, 'Sea Pressure');
-catch
+if ~ismember(lower('Sea Pressure'), lower({RSK.channels.longName}))
+    % Sea Pressure absent: auto-derive (default atmospheric pressure) and warn.
+    RSKwarning(['Sea Pressure channel not found; deriving it automatically via ' ...
+        'RSKderiveseapressure using the default atmospheric pressure. Call ' ...
+        'RSKderiveseapressure(RSK, ''patm'', ...) first to control the ' ...
+        'atmospheric pressure.'])
     RSK = RSKderiveseapressure(RSK);
-    SPcol = getchannelindex(RSK, 'Sea Pressure');
+elseif channelallnan(RSK, 'Sea Pressure')
+    % Sea Pressure present but entirely NaN: data problem, do not overwrite.
+    RSKerror(['Sea Pressure channel exists but is entirely NaN. Run ' ...
+        'RSKderiveseapressure(RSK) to populate it (optionally with ''patm''), ' ...
+        'or verify the file contains valid pressure data.'])
 end
+
+SPcol = getchannelindex(RSK, 'Sea Pressure');
 
 end

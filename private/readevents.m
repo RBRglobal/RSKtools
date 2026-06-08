@@ -27,7 +27,7 @@ function RSK = readevents(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-09-14
+% Last revision: 2020-01-03
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);

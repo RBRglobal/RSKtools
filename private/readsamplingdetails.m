@@ -11,7 +11,7 @@ function RSK = readsamplingdetails(RSK)
 % Inputs:
 %    RSK - Structure containing some logger metadata.
 %
-% Output:
+% Outputs:
 %    RSK - Structure containing previously present logger metadata as well
 %          as sampling details.
 %
@@ -20,21 +20,31 @@ function RSK = readsamplingdetails(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-08-23
+% Last revision: 2026-03-30
 
-mode = RSK.schedules.mode;
-tables = doSelect(RSK, 'SELECT name FROM sqlite_master WHERE type="table"');
+version = RSK.dbInfo.version;
+for i = 1:RSK.scheduleNumber
+    mode = lower(RSK.schedules(i).mode);
+    tables = doSelect(RSK, 'SELECT name FROM sqlite_master WHERE type="table"');
 
-if iscompatibleversion(RSK, 1, 13, 8)
-    if strcmpi(mode, 'ddsampling')
-        modetable = 'directional';
-    elseif strcmpi(mode, 'fetching')
-        return
-    else 
-        modetable = mode;
-    end
-    if any(strcmpi({tables.name}, modetable))
-        RSK.(modetable) = doSelect(RSK, ['select * from ' modetable]);
+    if iscompatibleversion(RSK, 1, 13, 8)
+        if strcmpi(mode, 'ddsampling')
+            modetable = 'directional';
+            modename = modetable;
+        elseif strcmpi(mode, 'fetching')
+            return
+        else
+            if str2double(version(1)) >= 3 
+                modename = lower(mode);
+                modetable = "schedule" + upper(mode(1)) + lower(mode(2:end));
+            else
+                modetable = mode;
+                modename = modetable;
+            end
+        end
+        if any(strcmpi({tables.name}, modetable))
+            RSK.(modename) = doSelect(RSK, ['select * from ' char(modetable)]);
+        end
     end
 end
 

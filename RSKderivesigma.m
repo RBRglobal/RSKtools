@@ -4,9 +4,9 @@ function [RSK] = RSKderivesigma(RSK, varargin)
 % seawater library.
 %
 % Syntax: [RSK] = RSKderivesigma(RSK, [OPTIONS])
-% 
-% The result is added to the RSK data structure, and the channel list is 
-% updated. When using TEOS-10 library, the workflow of the function is 
+%
+% The result is added to the RSK data structure, and the channel list is
+% updated. When using TEOS-10 library, the workflow of the function is
 % as below:
 %
 % 1, Calculate absolute salinity (SA) if it doesn't exist
@@ -21,20 +21,37 @@ function [RSK] = RSKderivesigma(RSK, varargin)
 % 3, Calculate potential density anomaly (sigma0)
 %    sigma0 = gsw_sigma0(absolute salinity,conservative temperature)
 %
+% Dependencies: this function needs populated Salinity and Sea Pressure
+% channels. Salinity is never auto-derived, so an absent or entirely-NaN
+% Salinity channel raises an error (derive it first with
+% RSKderivesalinity). Sea pressure, if absent, is auto-derived via
+% RSKderiveseapressure with the default atmospheric pressure and a warning
+% is issued; if it exists but is entirely NaN, an error is raised instead.
+% On v3.x files, where derived columns are pre-created as all-NaN, derive
+% in order: RSKderiveseapressure -> RSKderivesalinity -> RSKderivesigma.
+%
 % Note: When geographic information are both available from optional inputs
 % and RSK.data structure, the optional inputs will override. The inputs
 % latitude/longitude must be either a single value of vector of the same
 % length of RSK.data.
 %
-% Inputs: 
+% Inputs:
 %   [Required] - RSK - Structure containing the logger metadata and data
 %
-%   [Optional] - seawaterLibrary - Specify which library to use, should 
+%   [Optional] - seawaterLibrary - Specify which library to use, should
 %                be either 'TEOS-10' or 'seawater', default is TEOS-10
 %
 %              - latitude - Latitude in decimal degrees north [-90 ... +90]
 %
 %              - longitude - Longitude in decimal degrees east [-180 ... +180]
+%
+%                schedules - schedule(s) to derive for. Default is 'all'.
+%                Can be 'all', 'default', a schedule label string,
+%                or a cell array of label
+%                strings. Here 'default' is the reserved
+%                generic default selector, not a literal label: it
+%                resolves to the schedule with the most non-NaN
+%                Conductivity samples, then Temperature, then schedule 1.
 %
 % Outputs:
 %    RSK - Updated structure containing potential density anomaly.
@@ -44,78 +61,122 @@ function [RSK] = RSKderivesigma(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2023-11-08
+% Last revision: 2026-06-01
 
 
-rsksettings = RSKsettings;
+    rsksettings = RSKsettings;
 
-validSeawaterLibrary = {'TEOS-10','seawater'};
-checkSeawaterLibrary = @(x) any(validatestring(x,validSeawaterLibrary));
+    validSeawaterLibrary = {'TEOS-10','seawater'};
+    checkSeawaterLibrary = @(x) any(validatestring(x,validSeawaterLibrary));
 
-p = inputParser;
-addRequired(p, 'RSK', @isstruct);
-addParameter(p, 'seawaterLibrary', rsksettings.seawaterLibrary, checkSeawaterLibrary);
-addParameter(p, 'latitude', [], @isnumeric);
-addParameter(p, 'longitude', [], @isnumeric);
-parse(p, RSK, varargin{:})
+    p = inputParser;
+    addRequired(p, 'RSK', @isstruct);
+    addParameter(p, 'seawaterLibrary', rsksettings.seawaterLibrary, checkSeawaterLibrary);
+    addParameter(p, 'latitude', [], @isnumeric);
+    addParameter(p, 'longitude', [], @isnumeric);
+    addParameter(p, 'schedules', 'all', @(x) ischar(x) || iscell(x));
+    parse(p, RSK, varargin{:})
 
-RSK = p.Results.RSK;
-seawaterLibrary = p.Results.seawaterLibrary;
-latitude = p.Results.latitude;
-longitude = p.Results.longitude;
- 
+    RSK = p.Results.RSK;
+    seawaterLibrary = p.Results.seawaterLibrary;
+    latitude = p.Results.latitude;
+    longitude = p.Results.longitude;
+    schedules = p.Results.schedules;
 
-checkDataField(RSK)
-checkSeawaterLibraryExistence(seawaterLibrary)
+    schedule_list = getscheduleslist(RSK,schedules);
 
-if length(latitude) > 1 && length(RSK.data) ~= length(latitude)
-    RSKerror('Input latitude must be either one value or vector of the same length of RSK.data')
-end
+    checkDataField(RSK)
+    checkSeawaterLibraryExistence(seawaterLibrary)
 
-if length(longitude) > 1 && length(RSK.data) ~= length(longitude)
-    RSKerror('Input longitude must be either one value or vector of the same length of RSK.data')
-end
+    requiresalinity(RSK);
+    [RSK, SPcol] = getseapressure(RSK);
+    Tcol = getchannelindex(RSK, 'Temperature');
+    Scol = getchannelindex(RSK, 'Salinity');
 
-Tcol = getchannelindex(RSK, 'Temperature');
-[Scol,SPcol] = getchannel_S_SP_index(RSK);
+    hasSA = any(strcmp({RSK.channels.longName}, 'Absolute Salinity'));
+    if hasSA
+        SAcol = getchannelindex(RSK, 'Absolute Salinity');
+    else
+        SAcol = []; % Initialize as empty if not found
+    end
 
-RSK = addchannelmetadata(RSK, 'shortName','dden00', 'longName','Density Anomaly','units', 'kg/m³', 'unitsPlainText','kg.m-3');
+    hasCT = any(strcmp({RSK.channels.longName}, 'Conservative Temperature'));
+    if  hasCT
+        CTcol = getchannelindex(RSK, 'Conservative Temperature');
+    else
+        CTcol = []; % Initialize as empty if not found
+    end
 
-DAcol = getchannelindex(RSK, 'Density Anomaly');
+    channel_list = casttovector(Tcol,Scol,SPcol,SAcol,CTcol);
+    channel_list = channel_list(~cellfun(@isempty, num2cell(channel_list)));
 
-castidx = getdataindex(RSK);
-for ndx = castidx
-    SP = RSK.data(ndx).values(:,SPcol);
-    S = RSK.data(ndx).values(:,Scol);
-    T = RSK.data(ndx).values(:,Tcol);   
-    
-    if strcmpi(seawaterLibrary,'TEOS-10')     
-        hasSA = any(strcmp({RSK.channels.longName}, 'Absolute Salinity'));
-        hasCT = any(strcmp({RSK.channels.longName}, 'Conservative Temperature'));
-        [lat,lon] = getGeo(RSK,ndx,latitude,longitude);    
-        
-        if hasSA
-            SA = RSK.data(ndx).values(:,getchannelindex(RSK,'Absolute Salinity'));
-        else
-            SA = deriveSA(S,SP,lat,lon);    
-        end  
+    RSK = addchannelmetadata(RSK, 'shortName','dden00', 'longName','Density Anomaly','units', 'kg/m^3', 'unitsPlainText','kg.m-3');
 
-        if hasCT
-            CT = RSK.data(ndx).values(:,getchannelindex(RSK,'Conservative Temperature'));
-        else
-            CT = gsw_CT_from_t(SA,T,SP);
+    DAcol = getchannelindex(RSK, 'Density Anomaly');
+
+    % Fetch the required data for each schedule
+    if RSK.scheduleNumber > 1
+        dataref = getrefdataset(RSK, channel_list);
+        data_list = filldataset(RSK, schedule_list, channel_list, dataref);
+    else
+        data_list = {RSK.dataArrays{1}};
+    end
+
+    % Compute for each schedule
+    for i = 1:numel(data_list)
+        data = data_list{i};
+        scheduleId = schedule_list(i);
+
+        castidx = getdataindex(RSK,'scheduleId',scheduleId);
+        for ndx = castidx
+            SP = data(ndx).values(:,SPcol);
+            S = data(ndx).values(:,Scol);
+            T = data(ndx).values(:,Tcol);
+
+            if isvector(latitude) && length(latitude) > 1
+                if  length(data.tstamp) ~= length(latitude)
+                    RSKerror('Length of RSK data in schedule %d samples and input latitude do not match, please shape input latitude..',scheduleId)
+                end
+            end
+
+            if isvector(longitude) && length(longitude) > 1
+                if  length(data.tstamp) ~= length(longitude)
+                    RSKerror('Length of RSK data in schedule %d samples and input longitude do not match, please shape input longitude..',scheduleId)
+                end
+            end
+
+            if strcmpi(seawaterLibrary,'TEOS-10')
+                [lat,lon] = getGeo(RSK,ndx,latitude,longitude,scheduleId);
+
+                if hasSA
+                    SA = data(ndx).values(:,SAcol);
+                else
+                    SA = deriveSA(S,SP,lat,lon);
+                end
+
+                if hasCT
+                    CT = data(ndx).values(:,CTcol);
+                else
+                    CT = gsw_CT_from_t(SA,T,SP);
+                end
+
+                DA = gsw_sigma0(SA,CT);
+            else
+                dens = sw_pden(S,T,SP,0);
+                DA = dens - 1000;
+            end
+
+            RSK.dataArrays{scheduleId}(ndx).values(:, DAcol) = DA;
         end
 
-        DA = gsw_sigma0(SA,CT);      
-    else
-        dens = sw_pden(S,T,SP,0);
-        DA = dens - 1000;
+        logentry = sprintf('Potential density anomaly for schedule %d derived using %s library.', scheduleId, seawaterLibrary);
+        RSK = RSKappendtolog(RSK, logentry);
+
     end
-    
-    RSK.data(ndx).values(:,DAcol) = DA;
-end
 
-logentry = (['Potential density anomaly derived using ' seawaterLibrary ' library.']);
-RSK = RSKappendtolog(RSK, logentry);
+    RSK = appendnanchannel(RSK, schedule_list, DAcol);
 
-end
+    % Option D: sync RSK.data snapshot at public function exit
+    RSK.data = RSK.dataArrays{1};
+
+    end

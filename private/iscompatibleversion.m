@@ -16,7 +16,7 @@ function   check = iscompatibleversion(RSK, minimumvsnMajor, minimumvsnMinor, mi
 %
 %    minimumvsnPatch - Minimum requirement version number of category patch
 %
-% Output:
+% Outputs:
 %    check - A logical index 1, version is compatible; 0, version is
 %            not compatible.
 %
@@ -25,7 +25,7 @@ function   check = iscompatibleversion(RSK, minimumvsnMajor, minimumvsnMinor, mi
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-20
+% Last revision: 2026-03-30
 
 check = 0;
 

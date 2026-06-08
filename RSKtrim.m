@@ -41,6 +41,12 @@ function [RSK, trimidx] = RSKtrim(RSK, varargin)
 %                       flagged data will be plotted to show users how the 
 %                       algorithm works. Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
 % Outputs:
 %    RSK - Structure with trimmed channel values.
 %
@@ -54,7 +60,8 @@ function [RSK, trimidx] = RSKtrim(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-17
+% Last revision: 2026-06-01
+
 
 
 validAction = {'remove', 'nan','interp'};
@@ -72,6 +79,7 @@ addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'action', 'nan', checkAction);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -82,6 +90,10 @@ profile = p.Results.profile;
 direction = lower(p.Results.direction);
 action = lower(p.Results.action);
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
+
+data = RSK.dataArrays{scheduleId};
 
 
 checkDataField(RSK)
@@ -92,7 +104,7 @@ if isempty(reference)
 end
 
 if isempty(range)
-    RSKwarning('Please speficy a range for data to be trimmed.')
+    RSKwarning('Please specify a range for data to be trimmed.')
     trimidx = [];
     return
 end
@@ -102,53 +114,69 @@ channels = cellchannelnames(RSK, channel);
 for chan = channels
     appliedchanCol = [appliedchanCol getchannelindex(RSK, chan{1})];
 end
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
 
 if visualize ~= 0; 
-    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); 
+    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId); 
 end
 
+trimcount=0;
 for ndx =  castidx
+    index=ndx;
     if strcmpi(reference, 'index')
-        refdata = 1:size(RSK.data(ndx).values,1);
+        refdata = 1:size(data(index).values,1);
     elseif strcmpi(reference, 'time')
-        refdata = RSK.data(ndx).tstamp;
+        refdata = data(index).tstamp;
     else
         channelCol = getchannelindex(RSK, reference);
-        refdata = RSK.data(ndx).values(:, channelCol);
+        refdata = data(index).values(:, channelCol);
     end
     
     % Find indices
     trimindex = refdata >= range(1) & refdata <= range(2);
     nontrimindex = refdata < range(1) | refdata > range(2);
-    trimidx(ndx).index = find(trimindex);
+    trimidx(index).index = find(trimindex);
     
     switch action
       case 'remove'
-        RSK.data(ndx).values(trimindex,:) = [];
-        RSK.data(ndx).tstamp(trimindex,:) = [];
+        data(index).values(trimindex,:) = [];
+        data(index).tstamp(trimindex,:) = [];
+        if isfield(data(index), 'id')
+            data(index).id(trimindex, :) = [];
+        end
+        
+        if isfield(data(index), 'sampleIndex')
+            data(index).sampleIndex(trimindex, :) = [];
+        end
+        data(index).datasetId(trimindex,:) = [];
+        data(index).scheduleId(trimindex,:) = [];
+        trimcount = trimcount +  length(trimindex);
       case 'nan'
-        RSK.data(ndx).values(trimindex,appliedchanCol) = NaN;
+        data(index).values(trimindex,appliedchanCol) = NaN;
       case 'interp'
         for c = appliedchanCol
-            t = RSK.data(ndx).tstamp;
-            x = RSK.data(ndx).values(:,c);
+            t = data(index).tstamp;
+            x = data(index).values(:,c);
             y = x;
             y(trimindex) = interp1(t(nontrimindex), x(nontrimindex), t(trimindex));
-            RSK.data(ndx).values(:,c) = y;
+            data(index).values(:,c) = y;
         end
     end
+
+    RSK.dataArrays{scheduleId} = data;
     
     if visualize ~= 0      
         for d = diagndx;
-            if ndx == d;
+            if index == d;
                 figure
-                doDiagPlot(RSK,raw,'index',find(trimindex),'ndx',ndx,'channelidx',appliedchanCol(1),'fn',mfilename); 
+                doDiagPlot(RSK,raw,'index',find(trimindex),'ndx',index,'channelidx',appliedchanCol(1),'fn',mfilename); 
             end
         end
     end 
 
 end
+
+RSK = sortdataid(RSK);
 
 % Log entry
 logdata = logentrydata(RSK, profile, direction);
@@ -164,7 +192,10 @@ else
     s2 = [num2str(range(2)) ' ' RSK.channels(channelCol).units];
 end
 
-logentry = ['Data with ' reference ' between ' s1 ' and ' s2 ' trimmed by method "' action '" on ' channel ' channels of ' logdata '.'];
+logentry = ['Schedule' num2str(scheduleId) ' Data with ' reference ' between ' s1 ' and ' s2 ' trimmed by method "' action '" on ' channel ' channels of ' logdata '.'];
 RSK = RSKappendtolog(RSK, logentry);
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

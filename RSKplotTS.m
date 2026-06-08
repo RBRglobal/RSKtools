@@ -34,10 +34,21 @@ function handles = RSKplotTS(RSK, varargin)
 %                           a vector containing desired isopycnals. Default 
 %                           is 5.
 %
-% Output:
+%                schedule - schedule to plot. Default is 'default', which
+%                      is the reserved generic default selector (not a
+%                      literal label): it resolves to the schedule with
+%                      the most non-NaN Conductivity samples, then
+%                      Temperature, then schedule 1. RSKplotTS can only
+%                      plot one schedule at a time. Can also be a label
+%                      string.
+%
+%                pressureThreshold - points with sea pressure value below this threshold won't be plotted. Can be used to filter out the surface layer.
+%
+%                showLegend - toggle the cast legend on and off. Default is true.
+% Outputs:
 %     handles - Line object of the plot.
 %
-% Examples:
+% Example:
 %    rsk = RSKopen('profiles.rsk');
 %    rsk = RSKreadprofiles(rsk, 'direction', 'down');
 %    rsk = RSKderivesalinity(RSK);
@@ -51,23 +62,31 @@ function handles = RSKplotTS(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-08-13
+% Last revision: 2026-06-01
 
 
 validDirections = {'down', 'up', 'both'};
 checkDirection = @(x) any(validatestring(x,validDirections));
-
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'isopycnal', 5);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
+addParameter(p, 'pressureThreshold', -1000, @isnumeric);
+addParameter(p, 'showLegend', true, @islogical);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 profile = p.Results.profile;
 direction = lower(p.Results.direction);
 isopycnal = p.Results.isopycnal;
+schedule = p.Results.schedule;
+pressureThreshold = p.Results.pressureThreshold;
+showLegend = p.Results.showLegend;
+
+scheduleId = resolveschedule(RSK, schedule);
+data = RSK.dataArrays{scheduleId};
 
 
 hasTEOS = ~isempty(which('gsw_z_from_p'));
@@ -77,25 +96,29 @@ end
 
 checkDataField(RSK)
 
-isProfile = isfield(RSK.data,'direction');
-if ~isProfile && ( ~isempty(profile) ||  ~isempty(direction) )
-    RSKerror('RSK contains no profiles, use RSKreadprofiles first.');
-end
+isProfile = isfield(data,'direction');
+% if ~isProfile && ( ~isempty(profile) ||  ~isempty(direction) )
+%     RSKerror('RSK contains no profiles, use RSKreadprofiles first.');
+% end
 
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction, 'scheduleId', scheduleId);
 Scol = getchannelindex(RSK, 'salinity');
 Tcol = getchannelindex(RSK, 'temperature');
-[RSKsp, SPcol] = getseapressure(RSK);
+[RSK, SPcol] = getseapressure(RSK);
+data = RSK.dataArrays{scheduleId}; % re-fetch: getseapressure may have auto-derived sea pressure
 
 ii = 1;
 if isProfile, legendtext = cell(length(castidx),1); end
 for ndx = castidx
     % Process isopycnal data
-    SP = RSK.data(ndx).values(:,Scol);
-    seapressure = RSKsp.data(ndx).values(:,SPcol);
+    SP = data(ndx).values(:,Scol);
+    seapressure = data(ndx).values(:,SPcol);
+    indices = find(seapressure > pressureThreshold);
+    seapressure = seapressure(indices);
+    SP = SP(indices);
     
     SA = gsw_SR_from_SP(SP); % assume delta SA = 0
-    pt = gsw_pt0_from_t(SA, RSK.data(ndx).values(:,Tcol), seapressure);
+    pt = gsw_pt0_from_t(SA, data(ndx).values(indices,Tcol), seapressure);
     
     if ndx == castidx(1)
         SA_min = min(SA);
@@ -121,15 +144,15 @@ for ndx = castidx
     if isProfile
         handles(ii) = plot(SP, pt, 'o');
         hold on
-        legendtext{ii} = [RSK.data(ndx).direction 'cast ' num2str(RSK.data(ndx).profilenumber)];
+        legendtext{ii} = [data(ndx).direction 'cast ' num2str(data(ndx).profilenumber)];
         ii = ii+1;
     else
         c = linspace(min(min(isopycs_gridded)) ,max(max(isopycs_gridded)), length(SP));
         handles(ii) = scatter(SP, pt, [], c);  
         cb = colorbar;
         for i = 1:length(cb.TickLabels), cb.TickLabels{i} = ''; end
-        cb.TickLabels{1} = char(datetime(RSK.data.tstamp(1),'ConvertFrom','datenum'));
-        cb.TickLabels{end} = char(datetime(RSK.data.tstamp(end),'ConvertFrom','datenum'));
+        cb.TickLabels{1} = char(datetime(data.tstamp(1),'ConvertFrom','datenum'));
+        cb.TickLabels{end} = char(datetime(data.tstamp(end),'ConvertFrom','datenum'));
         cb.Location = 'northoutside';
         hold on
     end
@@ -139,7 +162,7 @@ for ndx = castidx
         clabel(c1,h,'labelspacing',360,'color',[.5 .5 .5]);
         h.LevelList = round(h.LevelList,1);
         hold on
-        if isProfile, legend(legendtext,'location','best'), end
+        if showLegend && isProfile, legend(legendtext,'location','best'), end
     end
 end
 

@@ -11,7 +11,7 @@ function RSK = RSKreadprofiles(RSK, varargin)
 % and profile description/detail field available into the data structure.
 %
 % Note: RSKreadprofiles reads profiles directly from the RSK file (i.e. 
-% from disk). If one wishes to organize existing time series data in RSK
+% from disk). If one wishes to organise existing time series data in RSK
 % structure into profiles (i.e. from memory). Use RSKreaddata followed by
 % RSKtimeseries2profiles.
 %
@@ -30,7 +30,7 @@ function RSK = RSKreadprofiles(RSK, varargin)
 %    RSK - RSK structure containing individual casts as each element in the
 %          data field.
 %
-% Examples:
+% Example:
 %    rsk = RSKopen('profiles.rsk');
 %
 %    % read all profiles
@@ -44,7 +44,7 @@ function RSK = RSKreadprofiles(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-04-12
+% Last revision: 2026-05-26
 
 
 validDirections = {'down', 'up', 'both'};
@@ -148,7 +148,7 @@ else
             lat2fill(j) = lat2fill(j-1);    
         end
        
-        lon2fill(1:2:end) = num2cell(RSK.profiles.GPS.latitude(round(castidx(1:2:end)/2)));
+        lon2fill(1:2:end) = num2cell(RSK.profiles.GPS.longitude(round(castidx(1:2:end)/2)));
         for j = 2:2:length(lon2fill)
             lon2fill(j) = lon2fill(j-1);    
         end
@@ -182,30 +182,47 @@ if hasDescription
     data(length(castidx)).description = []; 
 end
 
-k = 1;
-for ndx = castidx
-    tmp = RSKreaddata(RSK, 't1', alltstart(ndx), 't2', alltend(ndx));
-    data(k).tstamp = tmp.data.tstamp;
-    data(k).values = tmp.data.values;
-    data(k).direction = dir2fill{k};
-    data(k).profilenumber = pronum2fill(k);
-    if hasGPS
-        data(k).latitude = lat2fill(k);
-        data(k).longitude = lon2fill(k);
+id = 0;
+for scheduleId = 1:RSK.scheduleNumber
+    k = 1;
+    sampleIndex=0;
+    for ndx = castidx
+        tmp = RSKreaddata(RSK, 't1', alltstart(ndx), 't2', alltend(ndx));
+
+        data(k).tstamp = tmp.dataArrays{scheduleId}.tstamp;
+        data(k).values = tmp.dataArrays{scheduleId}.values;
+
+        data(k).direction = dir2fill{k};
+        data(k).profilenumber = pronum2fill(k);
+        data(k).id = [id+1:length(data(k).tstamp)+id]';
+        data(k).sampleIndex = [sampleIndex+1:length(data(k).tstamp)+sampleIndex]';
+        data(k).datasetId = repmat(1, length(data(k).tstamp), 1);
+        data(k).scheduleId = repmat(scheduleId, length(data(k).tstamp), 1);
+
+        if hasGPS
+            data(k).latitude = lat2fill(k);
+            data(k).longitude = lon2fill(k);
+        end
+        if hasComment 
+            data(k).comment = comment2fill(k); 
+        end
+        if hasDescription 
+            data(k).description = description2fill(k); 
+        end
+        id = id + length(data(k).tstamp);
+        sampleIndex = sampleIndex + length(data(k).tstamp);
+        k = k + 1;
     end
-    if hasComment 
-        data(k).comment = comment2fill(k); 
+
+    if ~isfield(RSK, 'data') 
+        RSK = readchannels(RSK); 
     end
-    if hasDescription 
-        data(k).description = description2fill(k); 
-    end
-    k = k + 1;
+    data(cellfun(@isempty,{data.tstamp})) = [];
+
+    RSK.dataArrays{scheduleId} = data;
 end
 
-if ~isfield(RSK, 'data') 
-    RSK = readchannels(RSK); 
-end
-data(cellfun(@isempty,{data.tstamp})) = [];
-RSK.data = data;
+% Option D: sync RSK.data snapshot at function exit
+RSK.data = RSK.dataArrays{1};
 
 end

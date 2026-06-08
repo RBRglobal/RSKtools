@@ -26,7 +26,7 @@ function depth = calculatedepth(seapressure, latitude)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-06-12
+% Last revision: 2020-01-29
 
 hasTEOS = ~isempty(which('gsw_z_from_p'));
 

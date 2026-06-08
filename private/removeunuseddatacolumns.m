@@ -19,10 +19,13 @@ function dataresults = removeunuseddatacolumns(results)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-21
+% Last revision: 2023-10-30
 
-dataresults = rmfield(results,'tstamp_1');
-
+if isfield(results,'tstamp_1')
+    dataresults = rmfield(results,'tstamp_1');
+else
+    dataresults = results;
+end
 names = fieldnames(dataresults);
 fieldmatch = strcmpi(names, 'datasetid');
 

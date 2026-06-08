@@ -2,7 +2,7 @@ function [RBR] = RSK2MAT(RSK)
 
 % RSK2MAT - Creates a structure array from a RSK structure.
 %
-% Syntax: [RBR] = RSK2MAT(RSKfile)
+% Syntax: [RBR] = RSK2MAT(RSK)
 %
 % RSK2MAT converts the regular RSK structure format to the legacy .mat RBR
 % structure array. The output structure (RBR) is similar to the .mat file
@@ -13,11 +13,15 @@ function [RBR] = RSK2MAT(RSK)
 % NOTE: Only use this function if you previously have been using the .mat
 % export from Ruskin and already have scripts set up to work with this
 % layout. If possible use the .rsk files directly.
-% 
+%
+% NOTE: In addition to returning the RBR structure, RSK2MAT also writes a
+% <serialID>_<model>.mat file (containing the RBR structure) to the current
+% working directory.
+%
 %
 % Inputs:
-%    RSK - Structure containing the logger metadata, along with the
-%          added 'data' field.
+%    [Required] - RSK - Structure containing the logger metadata, along with the
+%                 added 'data' field.
 %
 % Outputs:
 %    RBR - Structure containing the logger data and some metadata in the
@@ -31,12 +35,12 @@ function [RBR] = RSK2MAT(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-08-01
+% Last revision: 2026-06-02
 
 if strcmpi(RSK.dbInfo(1).type, 'EasyParse');
     RSKerror('RSK2MAT is not compatible with files from Ruskin Mobile. File should be opened in Ruskin Desktop first.')
 end
-if size(RSK.data,2) > 1
+if size(RSK.dataArrays{1},2) > 1
     RSKwarning('RSK2MAT is not compatible with casts, use RSKreaddata to have one data field.')
     return
 end
@@ -48,6 +52,13 @@ RBR.name = ['RBR ' RSK.instruments.model ' ' firmwareV ' ' num2str(RSK.instrumen
 
 % Sample period
 RBR.sampleperiod = readsamplingperiod(RSK); 
+for i = 1:RSK.scheduleNumber
+    if i == 1
+        continue  % Skip schedule number 1
+    end
+    fieldName = sprintf('sampleperiod%d', i);  % Create field name dynamically
+    RBR.(fieldName) = readsamplingperiod(RSK,i);
+end
 
 % Channels
 RBR.channelnames = {RSK.channels.longName}';
@@ -86,8 +97,14 @@ end
 
 
 %% Set up data tables
-RBR.sampletimes = cellstr(datestr(RSK.data.tstamp, 'yyyy-mm-dd HH:MM:ss.FFF'));
-RBR.data = RSK.data.values(:,1:nchannels);
+RBR.sampletimes = cellstr(datestr(RSK.dataArrays{1}.tstamp, 'yyyy-mm-dd HH:MM:ss.FFF'));
+RBR.data = RSK.dataArrays{1}.values(:,1:nchannels);
+for i = 2:RSK.scheduleNumber
+    fieldName = sprintf('sampletimes%d', i);
+    dataName = sprintf('data%d', i);
+    RBR.(fieldName) = cellstr(datestr(RSK.dataArrays{i}.tstamp, 'yyyy-mm-dd HH:MM:ss.FFF'));
+    RBR.(dataName) = RSK.dataArrays{i}.values(:,1:nchannels);
+end
 
 
 %% Save to mat file

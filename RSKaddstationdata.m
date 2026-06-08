@@ -29,8 +29,7 @@ function [RSK] = RSKaddstationdata(RSK, varargin)
 %                weather - character array or cell array of strings
 %                crew - character array or cell array of strings
 %                comment - character array or cell array of strings
-%                description - character array or cell array of strings
-%        
+%                description - character array or cell array of strings 
 %
 % Outputs:
 %    RSK - Updated structure containing station data for specified profile(s).
@@ -46,7 +45,7 @@ function [RSK] = RSKaddstationdata(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-07-10
+% Last revision: 2026-03-31
 
 
 p = inputParser;
@@ -95,7 +94,7 @@ end
   
 checkDataField(RSK)
 
-isProfile = length(RSK.data) ~= 1 && isfield(RSK.data,'profilenumber') && isfield(RSK.data,'direction');
+isProfile = length(RSK.dataArrays{1}) ~= 1 && isfield(RSK.dataArrays{1},'profilenumber') && isfield(RSK.dataArrays{1},'direction');
 
 if ~isProfile && ~isempty(profile)
     RSKerror('Can not specify profiles when rsk has time series only, use RSKreadprofiles or RSKtimeseries2profiles...');
@@ -107,20 +106,22 @@ if isProfile && isfield(RSK.profiles,'order') && length(RSK.profiles.order) ~= 1
     directions = 2;
 end
 
-k = 1;
-for i = 1:directions:length(castidx);    
-    RSK = assign_stationdata(RSK, latitude, castidx, i, directions, k, 'latitude');
-    RSK = assign_stationdata(RSK, longitude, castidx, i, directions, k, 'longitude');
-    RSK = assign_stationdata(RSK, station, castidx, i, directions, k, 'station');
-    RSK = assign_stationdata(RSK, cruise,  castidx, i, directions, k,'cruise');
-    RSK = assign_stationdata(RSK, vessel,  castidx, i, directions, k,'vessel');
-    RSK = assign_stationdata(RSK, depth,   castidx, i, directions, k,'depth');
-    RSK = assign_stationdata(RSK, date,    castidx, i, directions, k,'date');
-    RSK = assign_stationdata(RSK, weather, castidx, i, directions, k,'weather');
-    RSK = assign_stationdata(RSK, crew,    castidx, i, directions, k,'crew');
-    RSK = assign_stationdata(RSK, comment, castidx, i, directions, k, 'comment');
-    RSK = assign_stationdata(RSK, description, castidx, i, directions, k, 'description');
-    k = k + 1;    
+for scheduelIndex = 1:RSK.scheduleNumber
+    k = 1;
+    for i = 1:directions:length(castidx);    
+        RSK = assign_stationdata(RSK, latitude, castidx, i, directions, k, 'latitude',scheduelIndex);
+        RSK = assign_stationdata(RSK, longitude, castidx, i, directions, k, 'longitude',scheduelIndex);
+        RSK = assign_stationdata(RSK, station, castidx, i, directions, k, 'station',scheduelIndex);
+        RSK = assign_stationdata(RSK, cruise,  castidx, i, directions, k,'cruise',scheduelIndex);
+        RSK = assign_stationdata(RSK, vessel,  castidx, i, directions, k,'vessel',scheduelIndex);
+        RSK = assign_stationdata(RSK, depth,   castidx, i, directions, k,'depth',scheduelIndex);
+        RSK = assign_stationdata(RSK, date,    castidx, i, directions, k,'date',scheduelIndex);
+        RSK = assign_stationdata(RSK, weather, castidx, i, directions, k,'weather',scheduelIndex);
+        RSK = assign_stationdata(RSK, crew,    castidx, i, directions, k,'crew',scheduelIndex);
+        RSK = assign_stationdata(RSK, comment, castidx, i, directions, k, 'comment',scheduelIndex);
+        RSK = assign_stationdata(RSK, description, castidx, i, directions, k, 'description',scheduelIndex);
+        k = k + 1;    
+    end
 end
 
 if isProfile;
@@ -136,12 +137,13 @@ if isProfile;
     end
 
     initialregionL = length(RSK.region);
-    if isfield(RSK.data,'latitude') || isfield(RSK.data,'longitude')
+    d1 = RSK.dataArrays{1};
+    if isfield(d1,'latitude') || isfield(d1,'longitude')
         k = 0;
-        for i = 1:length(RSK.data)     
-            if (~isempty(RSK.data(i).latitude) && ~isnan(RSK.data(i).latitude)) || (~isempty(RSK.data(i).longitude) && ~isnan(RSK.data(i).longitude))          
-                str = [RSK.data(i).direction 'cast ' num2str(RSK.data(i).profilenumber)];
-                midtstamp = round(datenum2rsktime((RSK.data(i).tstamp(1) + RSK.data(i).tstamp(end))/2));
+        for i = 1:length(d1)
+            if (~isempty(d1(i).latitude) && ~isnan(d1(i).latitude)) || (~isempty(d1(i).longitude) && ~isnan(d1(i).longitude))
+                str = [d1(i).direction 'cast ' num2str(d1(i).profilenumber)];
+                midtstamp = round(datenum2rsktime((d1(i).tstamp(1) + d1(i).tstamp(end))/2));
                 k = k + 1;
                 RSK.region(initialregionL + k).datasetID = 1;
                 RSK.region(initialregionL + k).regionID = initialregionL + k;
@@ -149,21 +151,21 @@ if isProfile;
                 RSK.region(initialregionL + k).tstamp1 = midtstamp;
                 RSK.region(initialregionL + k).tstamp2 = midtstamp;
                 RSK.region(initialregionL + k).label = 'GPS';
-                RSK.region(initialregionL + k).description = str;  
+                RSK.region(initialregionL + k).description = str;
 
                 RSK.regionGeoData(k).regionID = initialregionL + k;
-                RSK.regionGeoData(k).latitude = RSK.data(i).latitude;
-                RSK.regionGeoData(k).longitude = RSK.data(i).longitude;
-            end       
-        end   
+                RSK.regionGeoData(k).latitude = d1(i).latitude;
+                RSK.regionGeoData(k).longitude = d1(i).longitude;
+            end
+        end
     end
 
     initialregionL2 = length(RSK.region);
-    if isfield(RSK.data,'comment')
+    if isfield(d1,'comment')
         k = 0;
-        for i = 1:length(RSK.data)     
-            if ~isempty(RSK.data(i).comment) && any(~isnan(RSK.data(i).comment{:}))    
-                midtstamp = round(datenum2rsktime((RSK.data(i).tstamp(1) + RSK.data(i).tstamp(end))/2));
+        for i = 1:length(d1)
+            if ~isempty(d1(i).comment) && any(~isnan(d1(i).comment{:}))
+                midtstamp = round(datenum2rsktime((d1(i).tstamp(1) + d1(i).tstamp(end))/2));
                 k = k + 1;
                 RSK.region(initialregionL2 + k).datasetID = 1;
                 RSK.region(initialregionL2 + k).regionID = initialregionL2 + k;
@@ -171,13 +173,16 @@ if isProfile;
                 RSK.region(initialregionL2 + k).tstamp1 = midtstamp;
                 RSK.region(initialregionL2 + k).tstamp2 = midtstamp;
                 RSK.region(initialregionL2 + k).label = 'Comment-Title';
-                RSK.region(initialregionL2 + k).description = char(RSK.data(i).comment);
+                RSK.region(initialregionL2 + k).description = char(d1(i).comment);
 
                 RSK.regionComment(k).regionID = initialregionL2 + k;
                 RSK.regionComment(k).content = 'NULL';
-            end       
-        end   
+            end
+        end
     end
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 end
 
     %% Nested Functions
@@ -190,23 +195,26 @@ end
     end
 
     %% Nested Functions
-    function RSK = assign_stationdata(RSK, meta, castidx, i, directions, k, name)
+    function RSK = assign_stationdata(RSK, meta, castidx, i, directions, k, name, scheduleId)
+    data = RSK.dataArrays{scheduleId};
     % Assign station data to data structure
-    if ~isempty(meta) && length(meta) == 1; 
-        RSK.data(castidx(i)).(name) = meta;
+    if ~isempty(meta) && length(meta) == 1;
+        data(castidx(i)).(name) = meta;
         if directions == 2
-            RSK.data(castidx(i+1)).(name) = meta;
-        end        
+            data(castidx(i+1)).(name) = meta;
+        end
     elseif ~isempty(meta) && length(meta) ~= 1 && length(meta) == length(castidx)/directions;
-        RSK.data(castidx(i)).(name) = meta(k);
+        data(castidx(i)).(name) = meta(k);
         if directions == 2
-            RSK.data(castidx(i+1)).(name) = meta(k);
+            data(castidx(i+1)).(name) = meta(k);
         end
     elseif isempty(meta)
         % do nothing
     else
         RSKerror('Input vectors must be either single value or the same length with profile.');
     end
-    
+
+    RSK.dataArrays{scheduleId} = data;
+
     end
 end

@@ -7,6 +7,9 @@
 .#*
 QuickStart/html/
 QuickStart/.DS_Store
+test.m
+*.rsk
+!sample_multi_schedule.rsk
 
 # Created by https://www.gitignore.io/api/osx,java,emacs,matlab,windows,eclipse,sublimetext,visualstudiocode
 
@@ -276,3 +279,8 @@ $RECYCLE.BIN/
 
 
 # End of https://www.gitignore.io/api/osx,java,emacs,matlab,windows,eclipse,sublimetext,visualstudiocode
+
+/docs/plans
+/docs/build
+/docs/superpowers
+/output

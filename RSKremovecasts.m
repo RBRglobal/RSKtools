@@ -18,13 +18,13 @@ function RSK = RSKremovecasts(RSK,varargin)
 % Outputs:
 %    RSK - Structure only containing downcast or upcast data.
 %
-% Examples:
+% Example:
 %    rsk = RSKremovecasts(rsk,'direction','up');
 %
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-03
+% Last revision: 2026-03-31
 
 
 validDirections = {'down', 'up'};
@@ -40,14 +40,8 @@ direction = lower(p.Results.direction);
 
 
 checkDataField(RSK)
-Pcol = getchannelindex(RSK, 'Pressure');
-ndata = length(RSK.data);
 
-idx = NaN(1, ndata);
-for ndx = 1:ndata
-    pressure = RSK.data(ndx).values(:, Pcol);
-    idx(1, ndx) = getcastdirection(pressure, direction);
-end
+idx = strcmpi({RSK.dataArrays{1}.direction}, direction);
 
 if ~any(idx)
     RSKwarning(['There are no ' direction 'casts in this RSK structure.']);
@@ -69,7 +63,10 @@ if strcmpi(direction,'up');
 else
     RSK.profiles.order = {'up'};
 end
-RSK.data = RSK.data(logical(~idx));
+for s = 1:RSK.scheduleNumber
+    RSK.dataArrays{s}(idx) = [];
+end
+RSK.data = RSK.dataArrays{1};
 
 RSK.region(ismember([RSK.region.regionID], [RSK.regionCast(strncmpi({RSK.regionCast.type},direction,length(direction))).regionID])) = [];
 if isfield(RSK.region,'label')
@@ -79,5 +76,7 @@ RSK.regionCast(strncmpi({RSK.regionCast.type},direction,length(direction))) = []
 
 logentry = [direction 'casts are removed.'];
 RSK = RSKappendtolog(RSK, logentry);
+
+RSK = sortdataid(RSK);
 
 end

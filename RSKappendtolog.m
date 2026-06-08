@@ -9,10 +9,10 @@ function RSK = RSKappendtolog(RSK, logentry)
 % entries to 
 % the end. 
 %
-% Inputs: 
-%    RSK - Structure containing the logger metadata
+% Inputs:
+%    [Required] - RSK - Structure containing the logger metadata
 %
-%    logentry - Comment that will be added to the log. Must be a string. 
+%               - logentry - Comment that will be added to the log. Must be a string.
 %
 % Outputs:
 %    RSK - Input structure with updated log field.
@@ -22,7 +22,7 @@ function RSK = RSKappendtolog(RSK, logentry)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-07-04
+% Last revision: 2026-03-30
 
 if isfield(RSK, 'log')
     nlog = size(RSK.log, 1);

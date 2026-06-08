@@ -1,15 +1,15 @@
 %% Post-processing RBR data with RSKtools
-% RSKtools v3.6.0;
+% RSKtools v3.7.0;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2024-01-04
+% 2025-02-24
 
 %% Introduction
 % |RSKtools| is RBR's open source Matlab toolbox for reading,
 % visualizing, and post-processing RBR logger data. It provides
 % high-speed access to large RSK data files. Users may plot data as a
 % time series or as depth profiles using tailored plotting
-% utilities. Time-depth heat maps can be plotted easily to visualize
+% utilities. Time-depth heat maps can be plotted easily to visualise
 % transects or moored profiler data. A full suite of data
 % post-processing functions, such as functions to match sensor time
 % constants and bin average, are available to enhance data
@@ -17,7 +17,7 @@
 % feedback from users so that we can make it better.
 %
 % Review 
-% <https://rbr-global.com/wp-content/uploads/2020/06/GettingStarted.pdf
+% <https://rbr-global.com/wp-content/uploads/2024/01/GettingStarted.pdf
 % RSKtools Getting Started> for an introduction on how to load RBR
 % data into Matlab from RSK files, make plots, and access the data.
 %
@@ -25,11 +25,18 @@
 % data. Below we show how to implement some common processing steps to
 % obtain the highest quality data possible.
 %
-% All post-processing functions are customizable with name-value pair
+% All post-processing functions are customisable with name-value pair
 % input arguments.  Documentation for each function can be accessed
 % using the Matlab commands |doc| and |help|.  For example, to open
 % the help page for |RSKsmooth|, type: |doc RSKsmooth| at the Matlab
 % command prompt.
+
+%% Note on post-processing functions with multi-schedule RSK
+% Unlike derive functions, post-processing functions are usually very schedule-specific.
+% Their default behaviour thus is to only work on one schedule at a time.
+% If no |'schedule'| is specified, they will by default work on the first schedule.
+% Whenever a post-processing function with this logic is called, there will be a warning message in the command window to remind you of this behaviour
+% and to make sure you are working with the correct schedule.
 
 %% Open the data, print the channel names, and plot a few profiles
 % First, while in the RSKtools/QuickStart directory, open a connection
@@ -39,11 +46,11 @@ rsk = RSKopen('../sample.rsk');
 % print a list of all the channels in the rsk file
 RSKprintchannels(rsk)
 
-% read the upcast from profiles 1 - 20
-rsk = RSKreadprofiles(rsk, 'profile', 1:20, 'direction', 'up');
+% read the upcast from profiles 1 - 5 (all profiles in this sample)
+rsk = RSKreadprofiles(rsk, 'profile', 1:5, 'direction', 'up');
 
 % plot a few profiles of temperature, conductivity, and chlorophyll
-RSKplotprofiles(rsk,'profile',[1 10 20],...
+RSKplotprofiles(rsk,'profile',[1 3 5],...
     'channel',{'temperature','conductivity','chlorophyll'});
 
 
@@ -65,7 +72,7 @@ rsk = RSKaddstationdata(rsk,'latitude',45,'longitude',-25,...
                          'cruise',{'Skootamatta Lake 1'});
 
 % or use vectorized inputs
-rsk = RSKaddstationdata(rsk,'profile',4:6,'station',{'S1','S2','S3'},...
+rsk = RSKaddstationdata(rsk,'profile',1:3,'station',{'S1','S2','S3'},...
                          'latitude',[45,44,46],...
                          'longitude',[-25,-24,-23],...
                          'comment','RSKtools demo');
@@ -97,7 +104,7 @@ raw = rsk;
 
 
 %% Correct for A2D zero-order hold
-% The analog-to-digital (A2D) converter on RBR instruments must
+% The analogue-to-digital (A2D) converter on RBR instruments must
 % recalibrate periodically.  In the time it takes for the calibration
 % to finish, one or more samples are missed.  The instrument firmware
 % fills the missed sample with the same data measured during the
@@ -130,11 +137,11 @@ rsk = RSKcorrecthold(rsk,'action','interp');
 % Note: All functions that alter existing channels have an optional
 % input called |'visualize'| that, when activated, plots data before
 % and after applying the function.  Users specify which profile(s) to
-% visualize.
+% visualise.
 rsk = RSKsmooth(rsk,'channel',{'temperature','conductivity'},...
                 'windowLength', 5);
 rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
-                'visualize', 10);
+                'visualize', 3);
 
 
 %% Alignment of conductivity and temperature 
@@ -153,7 +160,7 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
 % When temperature and conductivity are misaligned, salinity will
 % contain spikes at sharp interfaces and a bias in continuously
 % stratified environments.  Properly aligning the sensors, together
-% with matching the time response, will minimize salinity spiking and
+% with matching the time response, will minimise salinity spiking and
 % bias.
 %
 % A common approach to determine the optimal lag is to compute and
@@ -174,8 +181,9 @@ rsk = RSKsmooth(rsk,'channel','chlorophyll','windowLength',9,...
 % temperature lag correction of about 0.1 s to 0.3 s (1 or 2 samples
 % at 6 Hz).
 
-% required shift of C relative to T for each profile
-lag = RSKcalculateCTlag(rsk,'seapressurerange',[1 3]); 
+% required shift of C relative to T for each profile (estimate the lag
+% over a deep, well-stratified span rather than just the near surface)
+lag = RSKcalculateCTlag(rsk,'seapressurerange',[1 50]);
 lag = -lag; % to advance temperature
 lag = median(lag); % select best lag for consistency among profiles
 rsk = RSKalignchannel(rsk,'channel','temperature','lag',lag);
@@ -210,7 +218,7 @@ rsk = RSKderivedepth(rsk);
 rsk = RSKderivevelocity(rsk);
 
 % Apply the algorithm
-rsk = RSKremoveloops(rsk,'threshold',0.3,'visualize',7);
+rsk = RSKremoveloops(rsk,'threshold',0.3,'visualize',3);
 
 
 %% Derived variables
@@ -242,11 +250,10 @@ RSKprintchannels(rsk)
 % plotting data as "heatmaps."  |RSKbinaverage| allows users to bin
 % channels according to any reference, but the most common choices are
 % time, depth, and sea pressure.  It also can handle grids with a
-% variable bin size.  In the following, the data are averaged into
-% 0.25 dbar bins.
-rsk = RSKbinaverage(rsk, 'binBy', 'Sea Pressure', 'binSize', 0.25, ...
-                         'boundary', [0.5 5.5],'direction', 'up',...
-                         'visualize', 10);
+% variable bin size.  This sample dataset profiles to roughly 390 dbar,
+% so the data are averaged into 1 dbar bins across the whole profile.
+rsk = RSKbinaverage(rsk, 'binBy', 'Sea Pressure', 'binSize', 1, ...
+                         'direction', 'up', 'visualize', 3);
 h = findobj(gcf,'type','line');
 set(h(1:2:end),'marker','o','markerfacecolor','c')
 
@@ -256,29 +263,26 @@ set(h(1:2:end),'marker','o','markerfacecolor','c')
 % lines.
 figure
 channel = {'temperature','salinity','density anomaly','chlorophyll'};
-profile  = [3 10 20];
+profile  = [1 3 5];
 [h1,ax] = RSKplotprofiles(raw,'profile',profile,'channel',channel);
 h2 = RSKplotprofiles(rsk,'profile',profile,'channel',channel);
 set(h2,'linewidth',3,'marker','o','markerfacecolor','w')
-set(ax(1),'xlim',[7 15])
-set(ax(2),'xlim',[30 34])
-set(ax(3),'xlim',[22 26])
-set(ax(4),'xlim',[-2 80])
-set(ax,'ylim',[0 6.5])
+% Let each panel auto-scale to the full profile depth and the data range
+% of its channel (the sample dataset spans ~0-390 dbar).
 
 
-%% Visualize data with a 2D plot
+%% Visualise data with a 2D plot
 % |RSKimages| generates a time/depth heat-map of a channel. The x-axis
 % is time; the y-axis is a reference channel (default is sea
 % pressure).  All of the profiles must be evaluated on the same
 % reference channel grid, which is accomplished with
-% |RSKbinaverage|. The function supports customizable rendering to
+% |RSKbinaverage|. The function supports customisable rendering to
 % determine the length of gap shown on the plot. For more details, see
 % <https://docs.rbr-global.com/rsktools/view/rskimages-m RSKtools
 % on-line user manual>
 
 figure
-[im_hdl,ax_hdl] = RSKimages(rsk,'channel',{'temperature','salinity','turbidity','chlorophyll'},'direction','up'); 
+[im_hdl,ax_hdl] = RSKimages(rsk,'channel',{'temperature','salinity','backscatter','chlorophyll'},'direction','up');
 caxis(ax_hdl(3),[0 10])
 
 

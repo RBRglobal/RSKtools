@@ -22,7 +22,9 @@ function [RSK, samplesinbin] = RSKbinaverage(RSK, varargin)
 %                      detected profiles.  
 %            
 %                direction - Cast direction of the data fields selected.
-%                      Must be either 'down' or 'up'. Defaults to 'down'.
+%                      Must be either 'down' or 'up'. Default is empty,
+%                      which auto-detects the cast direction (up if all
+%                      selected casts are upcasts, otherwise down).
 %
 %                binBy - Reference channel that determines the samples in
 %                      each bin, can be any channel or time. Default is
@@ -41,6 +43,13 @@ function [RSK, samplesinbin] = RSKbinaverage(RSK, varargin)
 %                      be plotted to show users how the algorithm works.
 %                      Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
+%
 % Outputs:
 %    RSK - Structure with binned data
 %
@@ -53,7 +62,7 @@ function [RSK, samplesinbin] = RSKbinaverage(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-04-17
+% Last revision: 2026-06-02
 
 
 checkDirection = @(x) ischar(x) || isempty(x);
@@ -66,6 +75,7 @@ addParameter(p, 'binBy', 'sea pressure', @ischar);
 addParameter(p, 'binSize', 1, @isnumeric);
 addParameter(p, 'boundary', [], @isnumeric);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -75,21 +85,31 @@ binBy = p.Results.binBy;
 binSize = p.Results.binSize;
 boundary = p.Results.boundary;
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
 
+RSK = sortdataid(RSK);
+
+data = RSK.dataArrays{scheduleId};
 
 checkDataField(RSK)
 
 if isempty(direction);
-    if isfield(RSK.data,'direction') && all(ismember({RSK.data.direction},'up'))
+    % Auto-detect direction from the SELECTED casts only (the requested
+    % profiles, resolved direction-agnostically), not from every cast in
+    % the schedule. On a mixed up+down file this lets a selection whose
+    % casts are all upcasts resolve to 'up' as documented above.
+    selidx = getdataindex(RSK, profile, '','scheduleId',scheduleId);
+    if isfield(data,'direction') && all(ismember({data(selidx).direction},'up'))
         direction = 'up';
-    elseif isfield(RSK.data,'direction')
+    elseif isfield(data,'direction')
         direction = 'down';
     end
 end
 
 binByTime = strcmpi(binBy, 'Time');
-castidx = getdataindex(RSK, profile, direction);
-alltstamp = {RSK.data(castidx).tstamp};
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
+alltstamp = {data(castidx).tstamp};
 maxlength = max(cellfun('size', alltstamp, 1));
 Y = NaN(maxlength, length(castidx));
 
@@ -97,24 +117,24 @@ if binByTime
     binSize = binSize/86400;
 end
 
-samplingPeriod = readsamplingperiod(RSK);
+samplingPeriod = readsamplingperiod(RSK,scheduleId);
 
-if visualize ~= 0; 
-    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); 
-end
-diagChanCol = [getchannelindex(RSK,'Conductivity'), getchannelindex(RSK,'Temperature')];
-if any(strcmp({RSK.channels.longName},'Salinity'))
-    diagChanCol = [diagChanCol, getchannelindex(RSK,'Salinity')];   
+if visualize ~= 0;
+    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId);
+    diagChanCol = [getchannelindex(RSK,'Conductivity'), getchannelindex(RSK,'Temperature')];
+    if any(strcmp({RSK.channels.longName},'Salinity'))
+        diagChanCol = [diagChanCol, getchannelindex(RSK,'Salinity')];
+    end
 end
 
 k = 1;
 for ndx = castidx;
     if binByTime
-        ref = RSK.data(ndx).tstamp;
+        ref = data(ndx).tstamp;
         Y(1:length(ref),k) = ref-ref(1);
     else
         chanCol = getchannelindex(RSK, binBy);
-        ref = RSK.data(ndx).values(:,chanCol);
+        ref = data(ndx).values(:,chanCol);
         Y(1:length(ref),k) = ref;
     end
     k = k + 1;
@@ -124,8 +144,9 @@ end
 [binArray, binCenter, boundary] = setupbins(Y, boundary, binSize, direction, binByTime, samplingPeriod);
 samplesinbin = NaN(length(binArray)-1,1);
 k = 1;
+
 for ndx = castidx
-    X = [RSK.data(ndx).tstamp, RSK.data(ndx).values];
+    X = [data(ndx).tstamp, data(ndx).values];
     binnedValues = NaN(length(binArray)-1, size(X,2));
     
     for bin=1:length(binArray)-1
@@ -134,19 +155,25 @@ for ndx = castidx
         binnedValues(bin,:) = mean(X(binidx,:),1,'omitnan');
     end
     
-    RSK.data(ndx).values = binnedValues(:,2:end);
-    RSK.data(ndx).samplesinbin = samplesinbin;
-    RSK.data(ndx).tstamp = binnedValues(:,1);
+    data(ndx).values = binnedValues(:,2:end);
+    data(ndx).samplesinbin = samplesinbin;
+    data(ndx).tstamp = binnedValues(:,1);
+    data(ndx).id = nan(size(binnedValues(:,1)));           % Fill with NaN
+    data(ndx).sampleIndex = nan(size(binnedValues(:,1)));  % Fill with NaN
+    data(ndx).datasetId = ones(size(binnedValues(:,1)));   % Fill with 1
+    data(ndx).scheduleId = scheduleId * ones(size(binnedValues(:,1))); % Fill with scheduleId
     if ~binByTime
-        RSK.data(ndx).values(:,chanCol) = binCenter;
+        data(ndx).values(:,chanCol) = binCenter;
     end
     k = k + 1;
 end
 
+RSK.dataArrays{scheduleId} = data;
+
 if visualize ~= 0      
     for d = diagndx;
         figure
-        doDiagPlot(RSK,raw,'ndx',d,'channelidx',diagChanCol,'fn',mfilename); 
+        doDiagPlot(RSK,raw,'ndx',d,'channelidx',diagChanCol,'fn',mfilename, 'scheduleId',scheduleId); 
     end
 end 
 
@@ -156,10 +183,10 @@ else
     unit = RSK.channels(chanCol).units;
 end
 logdata = logentrydata(RSK, profile, direction);
-logentry = sprintf('Binned with respect to %s using [%s] boundaries with %s %s bin size on %s.', binBy, num2str(boundary), num2str(binSize), unit, logdata);
+logentry = sprintf('Schedule %s binned with respect to %s using [%s] boundaries with %s %s bin size on %s.', num2str(scheduleId) , binBy, num2str(boundary), num2str(binSize), unit, logdata);
 RSK = RSKappendtolog(RSK, logentry);
 
-
+RSK = sortdataid(RSK);
 
 %% Nested functions
     function [binArray, binCenter, boundary] = setupbins(Y, boundary, binSize, direction, binByTime, samplingPeriod)
@@ -232,7 +259,10 @@ RSK = RSKappendtolog(RSK, logentry);
       lag = 2;
       tout = filter(ones(1,lag)/lag,1,in);
       out(lag:end) = tout(lag:end);
-      
+
     end
-    
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
+
 end

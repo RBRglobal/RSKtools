@@ -3,3 +3,6 @@ publish('GettingStarted.m', 'pdf')
 
 publish('PostProcessing.m', 'pdf')
 %publish('PostProcessing.m', 'html')
+
+publish('Demo.m', 'pdf')
+%publish('Demo.m', 'html')

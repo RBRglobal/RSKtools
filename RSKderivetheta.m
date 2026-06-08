@@ -4,10 +4,10 @@ function [RSK] = RSKderivetheta(RSK, varargin)
 % pressure of zero.
 %
 % Syntax: [RSK] = RSKderivetheta(RSK, [OPTIONS])
-% 
+%
 % Derives potential temperature using either TEOS-10 GSW toolbox
-% (http://www.teos-10.org/software.htm) or seawater toolbox. The result is 
-% added to the RSK data structure, and the channel list is updated. 
+% (http://www.teos-10.org/software.htm) or seawater toolbox. The result is
+% added to the RSK data structure, and the channel list is updated.
 %
 % When using TEOS-10 library, the workflow of the function is as below:
 %
@@ -21,20 +21,37 @@ function [RSK] = RSKderivetheta(RSK, varargin)
 % 2, Calculate potential temperature (pt0)
 %    pt0 = gsw_pt0_from_t(absolute salinity,temperature,seapressure)
 %
+% Dependencies: this function needs populated Salinity and Sea Pressure
+% channels. Salinity is never auto-derived, so an absent or entirely-NaN
+% Salinity channel raises an error (derive it first with
+% RSKderivesalinity). Sea pressure, if absent, is auto-derived via
+% RSKderiveseapressure with the default atmospheric pressure and a warning
+% is issued; if it exists but is entirely NaN, an error is raised instead.
+% On v3.x files, where derived columns are pre-created as all-NaN, derive
+% in order: RSKderiveseapressure -> RSKderivesalinity -> RSKderivetheta.
+%
 % Note: When geographic information are both available from optional inputs
 % and RSK.data structure, the optional inputs will override. The inputs
 % latitude/longitude must be either a single value of vector of the same
 % length of RSK.data.
 %
-% Inputs: 
+% Inputs:
 %   [Required] - RSK - Structure containing the logger metadata and data
 %
-%   [Optional] - seawaterLibrary - Specify which library to use, should 
+%   [Optional] - seawaterLibrary - Specify which library to use, should
 %                be either 'TEOS-10' or 'seawater', default is TEOS-10
 %
 %              - latitude - Latitude in decimal degrees north [-90 ... +90]
 %
 %              - longitude - Longitude in decimal degrees east [-180 ... +180]
+%
+%                schedules - schedule(s) to derive for. Default is 'all'.
+%                Can be 'all', 'default', a schedule label string,
+%                or a cell array of label
+%                strings. Here 'default' is the reserved
+%                generic default selector, not a literal label: it
+%                resolves to the schedule with the most non-NaN
+%                Conductivity samples, then Temperature, then schedule 1.
 %
 % Outputs:
 %    RSK - Updated structure containing potential temperature.
@@ -44,7 +61,7 @@ function [RSK] = RSKderivetheta(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-11-15
+% Last revision: 2026-06-01
 
 
 rsksettings = RSKsettings;
@@ -52,59 +69,109 @@ rsksettings = RSKsettings;
 validSeawaterLibrary = {'TEOS-10','seawater'};
 checkSeawaterLibrary = @(x) any(validatestring(x,validSeawaterLibrary));
 
+
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'seawaterLibrary', rsksettings.seawaterLibrary, checkSeawaterLibrary);
 addParameter(p, 'latitude', [], @isnumeric);
 addParameter(p, 'longitude', [], @isnumeric);
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || iscell(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 seawaterLibrary = p.Results.seawaterLibrary;
 latitude = p.Results.latitude;
 longitude = p.Results.longitude;
- 
+schedules = p.Results.schedules;
+
+schedule_list = getscheduleslist(RSK,schedules);
+
 
 checkDataField(RSK)
 checkSeawaterLibraryExistence(seawaterLibrary)
 
-if length(latitude) > 1 && length(RSK.data) ~= length(latitude)
-    RSKerror('Input latitude must be either one value or vector of the same length of RSK.data')
+if length(latitude) > 1 && length(RSK.dataArrays{1}) ~= length(latitude)
+    RSKerror('Input latitude must be either one value or vector of the same length as the data')
 end
 
-if length(longitude) > 1 && length(RSK.data) ~= length(longitude)
-    RSKerror('Input longitude must be either one value or vector of the same length of RSK.data')
+if length(longitude) > 1 && length(RSK.dataArrays{1}) ~= length(longitude)
+    RSKerror('Input longitude must be either one value or vector of the same length as the data')
 end
 
+requiresalinity(RSK);
+[RSK, SPcol] = getseapressure(RSK);
 Tcol = getchannelindex(RSK, 'Temperature');
-[Scol,SPcol] = getchannel_S_SP_index(RSK);
+Scol = getchannelindex(RSK, 'Salinity');
 
-RSK = addchannelmetadata(RSK, 'shortName','temp49', 'longName','Potential Temperature','units', '°C', 'unitsPlainText','Degrees_C'); 
+RSK = addchannelmetadata(RSK, 'shortName','temp49', 'longName','Potential Temperature','units', 'degrees_C', 'unitsPlainText','Degrees_C');
 PTcol = getchannelindex(RSK, 'Potential Temperature');
 
-castidx = getdataindex(RSK);
-for ndx = castidx
-    SP = RSK.data(ndx).values(:,SPcol);
-    S = RSK.data(ndx).values(:,Scol);
-    T = RSK.data(ndx).values(:,Tcol);  
-    
-    if strcmpi(seawaterLibrary,'TEOS-10')    
-        [lat,lon] = getGeo(RSK,ndx,latitude,longitude);  
-        hasSA = any(strcmp({RSK.channels.longName}, 'Absolute Salinity'));
-        if hasSA
-            SA = RSK.data(ndx).values(:,getchannelindex(RSK,'Absolute Salinity'));
-        else
-            SA = deriveSA(S,SP,lat,lon);    
-        end       
-        PT = gsw_pt0_from_t(SA,T,SP);  
-    else
-        PT = sw_ptmp(S,T,SP,0);
-    end
-    
-    RSK.data(ndx).values(:,PTcol) = PT;
+hasSA = any(strcmp({RSK.channels.longName}, 'Absolute Salinity'));
+if hasSA
+    SAcol = getchannelindex(RSK, 'Absolute Salinity');
+else
+    SAcol = []; % Initialize as empty if not found
 end
 
-logentry = (['Potential temperature derived using ' seawaterLibrary ' library.']);
-RSK = RSKappendtolog(RSK, logentry);
+channel_list = casttovector(Tcol,Scol,SPcol,SAcol);
+channel_list = channel_list(~cellfun(@isempty, num2cell(channel_list)));
+
+% Fetch the required data for each schedule
+if RSK.scheduleNumber > 1
+    dataref = getrefdataset(RSK, channel_list);
+    data_list = filldataset(RSK, schedule_list, channel_list, dataref);
+else
+    data_list = {RSK.dataArrays{1}};
+end
+
+% Compute for each schedule
+for i = 1:numel(data_list)
+    data = data_list{i};
+    scheduleId = schedule_list(i);
+
+    castidx = getdataindex(RSK,'scheduleId',scheduleId);
+    for ndx = castidx
+        SP = data(ndx).values(:,SPcol);
+        S = data(ndx).values(:,Scol);
+        T = data(ndx).values(:,Tcol);
+
+        if isvector(latitude) && length(latitude) > 1
+            if  length(data.tstamp) ~= length(latitude)
+                RSKerror('Length of RSK data in schedule %d samples and input latitude do not match, please shape input latitude..',scheduleId)
+            end
+        end
+
+        if isvector(longitude) && length(longitude) > 1
+            if  length(data.tstamp) ~= length(longitude)
+                RSKerror('Length of RSK data in schedule %d samples and input longitude do not match, please shape input longitude..',scheduleId)
+            end
+        end
+
+        if strcmpi(seawaterLibrary,'TEOS-10')
+            [lat,lon] = getGeo(RSK,ndx,latitude,longitude,scheduleId);
+
+            if hasSA
+                SA = data(ndx).values(:,SAcol);
+            else
+                SA = deriveSA(S,SP,lat,lon);
+            end
+
+            PT = gsw_pt0_from_t(SA,T,SP);
+        else
+            PT = sw_ptmp(S,T,SP,0);
+        end
+
+        RSK.dataArrays{scheduleId}(ndx).values(:,PTcol) = PT;
+    end
+
+    logentry = sprintf('Potential temperature for schedule %d derived using %s library.', scheduleId, seawaterLibrary);
+    RSK = RSKappendtolog(RSK, logentry);
+
+end
+
+RSK = appendnanchannel(RSK, schedule_list, PTcol);
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

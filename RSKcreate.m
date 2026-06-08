@@ -15,9 +15,11 @@ function RSK = RSKcreate(varargin)
 %
 %                 values - a matrix of data of size (n,m)
 %
-%                 channel - cell array with channel names of size(1,m)
+%                 channel - cell array with channel names of size(1,m),
+%                 or a char string for a single channel
 %
-%                 unit - cell array with channel units of size(1,m)
+%                 unit - cell array with channel units of size(1,m), or a
+%                 char string for a single unit
 %
 %    [Optional] - filename - filename to give a general description of the
 %                 data, default is 'sample.rsk'
@@ -46,7 +48,7 @@ function RSK = RSKcreate(varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-19
+% Last revision: 2026-06-02
 
 
 validateChannelsUnits = @(x) (ischar(x) || iscell(x));
@@ -87,6 +89,16 @@ else
     % do nothing
 end
 
+% Accept a char string for a single channel/unit (per docstring) by
+% normalizing it to a 1-element cell so length()/struct() treat it as one
+% channel rather than counting its characters.
+if ischar(channel)
+    channel = {channel};
+end
+if ischar(unit)
+    unit = {unit};
+end
+
 % Check consistency among input arguments
 [nsamples,nchannels] = size(values);
 if nsamples ~= length(tstamp)
@@ -103,6 +115,7 @@ data = struct('tstamp',tstamp,'values',values);
 shortName = getchannelshortname(channel);
 channels = struct('shortName',shortName','longName',channel','units',unit');
 RSK = struct('data',data,'channels',channels);
+RSK.dataArrays = {data};
 
 RSK.toolSettings.filename = filename; 
 RSK.toolSettings.readHiddenChannels = 1;
@@ -125,10 +138,17 @@ RSK.schedules.deploymentID = 1;
 RSK.schedules.samplingPeriod = round(median(diff(tstamp))*86400*1000); % milliseconds
 RSK.schedules.mode = 'continuous';
 RSK.schedules.gate = '';
+RSK.schedules.label = '';
 
 RSK.epochs.deploymentID = 1;
 RSK.epochs.startTime = min(tstamp);
 RSK.epochs.endTime = max(tstamp);
+
+for i = 1:length(RSK.channels)
+    RSK.channels(i).channelID = i;
+end
+
+RSK.scheduleNumber = 1;
 
 RSK = RSKappendtolog(RSK,'RSK structure created by RSKcreate function.');
 

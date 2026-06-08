@@ -1,10 +1,10 @@
-function [samplingperiod, samplingperiodSlow] = readsamplingperiod(RSK)
+function [samplingperiod, samplingperiodSlow] = readsamplingperiod(RSK, scheduleNumber)
 
 % readsamplingperiod - Returns the sampling period information.
 %
 % Syntax1:  samplingperiod = readsamplingperiod(RSK)
 %
-% To return the sampling period of continous mode or fast sampling period
+% To return the sampling period of continuous mode or fast sampling period
 % of DD (directional dependent) mode
 %
 % Syntax2: [samplingperiod, samplingperiodSlow] = readsamplingperiod(RSK)
@@ -12,9 +12,11 @@ function [samplingperiod, samplingperiodSlow] = readsamplingperiod(RSK)
 % To return the fast and slow sampling period of DD mode
 % 
 % Inputs:
-%    RSK - Structure containing the logger metadata.
+%    [Required] - RSK - Structure containing the logger metadata.
 %
-% Output:
+%    [Optional] - scheduleNumber - the index of the schedule to be read, default the first schedule
+%
+% Outputs:
 %    samplingperiod - In seconds.
 %
 %    samplingperiodSlow [optional] - In seconds.
@@ -24,9 +26,14 @@ function [samplingperiod, samplingperiodSlow] = readsamplingperiod(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-04-08
+% Last revision: 2026-05-26
 
-mode = RSK.schedules.mode;
+% Set default value for scheduleNumber if not provided
+if nargin < 2
+    scheduleNumber = 1;
+end
+
+mode = lower(RSK.schedules(scheduleNumber).mode);
 
 if strcmpi(mode, 'ddsampling')
     samplingperiod = RSK.directional.fastPeriod/1000;
@@ -37,7 +44,19 @@ elseif strcmpi(mode, 'fetching')
     RSKerror('"Fetching" files do not have a sampling period');
 else
     try
-        samplingperiod = RSK.(mode).samplingPeriod/1000;
+        % Find the index where scheduleId matches scheduleNumber
+        try
+            idx = find([RSK.(mode).scheduleId] == scheduleNumber, 1);
+        catch
+            idx = find([RSK.(mode).scheduleID] == scheduleNumber, 1); % field name is different for old schemas
+        end
+        % Check if a match was found
+        if ~isempty(idx)
+            % Access the corresponding samplingPeriod and convert to seconds
+            samplingperiod = RSK.(mode)(idx).samplingPeriod / 1000;
+        else
+            error('No matching scheduleId found for scheduleNumber = %d', scheduleNumber);
+        end
     catch
         samplingperiod = RSK.schedules.samplingPeriod/1000;
     end

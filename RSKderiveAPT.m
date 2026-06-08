@@ -5,20 +5,20 @@ function [RSK] = RSKderiveAPT(RSK, varargin)
 %
 % Syntax:  [RSK] = RSKderiveAPT(RSK, 'AlignmentCoefficients',Alignment_coefficients,
 % 'TemperatureCoefficients',Temperature_coefficients,'AccelerationCoefficients',Acceleration_coefficients)
-% 
-% The RBRquartz³ APT is a combined triaxial quartz accelerometer and a bottom pressure recorder. 
-% It is equipped with a Paroscientific, Inc. triaxial accelerometer and records the acceleration 
+%
+% The RBRquartz3 APT is a combined triaxial quartz accelerometer and a bottom pressure recorder.
+% It is equipped with a Paroscientific, Inc. triaxial accelerometer and records the acceleration
 % output periods from the accelerometer. RSK files contain only periods for acceleration and temperature.
-% 
-% This function derives 3-axis accelerations from the accelerometer frequency channels for RSK files. 
-% It implements the calibration equations developed by Paroscientific, Inc. to derive accelerations. 
-% It requires users to input the alignment and acceleration coefficients. The coefficients are available 
-% on the Paroscientific, Inc. triax accelerometer instrument configuration sheet, which is shipped along 
+%
+% This function derives 3-axis accelerations from the accelerometer frequency channels for RSK files.
+% It implements the calibration equations developed by Paroscientific, Inc. to derive accelerations.
+% It requires users to input the alignment and acceleration coefficients. The coefficients are available
+% on the Paroscientific, Inc. triax accelerometer instrument configuration sheet, which is shipped along
 % with the logger. Derived accelerations and temperature are added to the RSK data structure. The channel
 % list is updated.
 %
 %
-% Inputs: 
+% Inputs:
 %    [Required] - RSK - Structure containing the logger metadata and data
 %
 %                 AlignmentCoefficients - a matrix of alignment coefficients on the
@@ -30,6 +30,18 @@ function [RSK] = RSKderiveAPT(RSK, varargin)
 %                 AccelerationCoefficients - a matrix of acceleration coefficients on the
 %                 Paroscientific, Inc. triax accelerometer instrument configuration sheet
 %
+%                 Note: although the three coefficient matrices above are
+%                 listed as required, omitting any of them does not error.
+%                 If any coefficient input is empty or missing, the function
+%                 issues an RSKwarning and returns without deriving.
+%
+%                 schedules - schedule(s) to derive for. Default is 'all'.
+%                 Can be 'all', 'default', a schedule label string,
+%                 or a cell array of label
+%                 strings. Here 'default' is the reserved
+%                 generic default selector, not a literal label: it
+%                 resolves to the schedule with the most non-NaN
+%                 Conductivity samples, then Temperature, then schedule 1.
 %
 % Outputs:
 %    RSK - Updated structure containing the derived APT accelerations and
@@ -40,20 +52,23 @@ function [RSK] = RSKderiveAPT(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2022-09-07
-
+% Last revision: 2026-06-01
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'AlignmentCoefficients',[], @isnumeric);
 addParameter(p, 'TemperatureCoefficients',[], @isnumeric);
 addParameter(p, 'AccelerationCoefficients',[], @isnumeric);
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || iscell(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 AlignmentCoefficients = p.Results.AlignmentCoefficients;
 TemperatureCoefficients = p.Results.TemperatureCoefficients;
 AccelerationCoefficients = p.Results.AccelerationCoefficients;
+schedules = p.Results.schedules;
+
+schedule_list = getscheduleslist(RSK,schedules);
 
 checkDataField(RSK)
 
@@ -66,7 +81,7 @@ end
 if all((size(AlignmentCoefficients) == [3,3]) .* (size(TemperatureCoefficients) == [4,3]) .* (size(AccelerationCoefficients) == [10,3]))
 else
     RSKwarning('Input coefficient dimensions wrong. Please review the required coefficients from the Paroscientific, Inc. triax accelerometer instrument configuration sheet')
-    return 
+    return
 end
 
 % Find APT by looking for "SACC" in the partNumber or 7-digit partNumber list for APT
@@ -78,7 +93,7 @@ isAPT = any([isAPT0,isAPT1],'all');
 if isAPT
     if length(RSK.channels) < 4
         RSKerror('RBRquartzAPT should contain at least 4 channels. Please apply RSK.deriveAPT to RSK files with triax accelerometer measurements.')
-    else    
+    else
         for i = 1: length(RSK.channels)
             if i > length(RSK.channels)-3
                 RSKerror('No 3-axis acceleration period measurements detected.');
@@ -96,33 +111,55 @@ else
     RSKerror('No RBRquartzAPT detected. Please apply RSK.deriveAPT to RSK files with APT measurements.');
 end
 
+channel_list = casttovector(APTchannelx,APTchannely,APTchannelz,APTchanneltemp);
 
-[ accX,tempX ] = deriveParos( RSK.data.values(:,APTchannelx)*1e-12,RSK.data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,1) , AccelerationCoefficients(:,1));
-[ accY,tempY ] = deriveParos( RSK.data.values(:,APTchannely)*1e-12,RSK.data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,2) , AccelerationCoefficients(:,2));
-[ accZ,tempZ ] = deriveParos( RSK.data.values(:,APTchannelz)*1e-12,RSK.data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,3) , AccelerationCoefficients(:,3));
-[ accX,accY,accZ ] = alignParos( accX,accY,accZ, AlignmentCoefficients );
+% Fetch the required data for each schedule
+if RSK.scheduleNumber > 1
+  dataref = getrefdataset(RSK, channel_list);
+  data_list = filldataset(RSK, schedule_list, channel_list, dataref);
+else
+  data_list = {RSK.dataArrays{1}};
+end
 
-RSK = addchannelmetadata(RSK, 'shortName','accx00', 'longName','X axis acceleration', 'units','m/s²', 'unitsPlainText','m.s-2');
-RSK = addchannelmetadata(RSK, 'shortName','accy00', 'longName','Y axis acceleration', 'units','m/s²', 'unitsPlainText','m.s-2');
-RSK = addchannelmetadata(RSK, 'shortName','accz00', 'longName','Z axis acceleration', 'units','m/s²', 'unitsPlainText','m.s-2');
-RSK = addchannelmetadata(RSK, 'shortName','temp41', 'longName','Accelerometer temperature', 'units','°C', 'unitsPlainText','Degrees_C');
-[accXcol,accYcol,accZcol, accTcol] = getchannelindex(RSK, {'X axis acceleration','Y axis acceleration','Z axis acceleration','Accelerometer temperature'});
+% Compute for each schedule
+for i = 1:numel(data_list)
+    data = data_list{i};
+    scheduleId = schedule_list(i);
 
-RSK.data.values(:,accXcol) = accX;
-RSK.data.values(:,accYcol) = accY;
-RSK.data.values(:,accZcol) = accZ;
-RSK.data.values(:,accTcol) = (tempX + tempY + tempZ)/3;
+    [ accX,tempX ] = deriveParos( data.values(:,APTchannelx)*1e-12,data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,1) , AccelerationCoefficients(:,1));
+    [ accY,tempY ] = deriveParos( data.values(:,APTchannely)*1e-12,data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,2) , AccelerationCoefficients(:,2));
+    [ accZ,tempZ ] = deriveParos( data.values(:,APTchannelz)*1e-12,data.values(:,APTchanneltemp)*1e-12,TemperatureCoefficients(:,3) , AccelerationCoefficients(:,3));
+    [ accX,accY,accZ ] = alignParos( accX,accY,accZ, AlignmentCoefficients );
 
-logentry = ('APT temperature and accelerations derived from period data.');
-RSK = RSKappendtolog(RSK, logentry);
+    RSK = addchannelmetadata(RSK, 'shortName','accx00', 'longName','X axis acceleration', 'units','m/s^2', 'unitsPlainText','m.s-2');
+    RSK = addchannelmetadata(RSK, 'shortName','accy00', 'longName','Y axis acceleration', 'units','m/s^2', 'unitsPlainText','m.s-2');
+    RSK = addchannelmetadata(RSK, 'shortName','accz00', 'longName','Z axis acceleration', 'units','m/s^2', 'unitsPlainText','m.s-2');
+    RSK = addchannelmetadata(RSK, 'shortName','temp41', 'longName','Accelerometer temperature', 'units','degrees_C', 'unitsPlainText','Degrees_C');
+    [accXcol,accYcol,accZcol, accTcol] = getchannelindex(RSK, {'X axis acceleration','Y axis acceleration','Z axis acceleration','Accelerometer temperature'});
 
+    RSK.dataArrays{scheduleId}.values(:,accXcol) = accX;
+    RSK.dataArrays{scheduleId}.values(:,accYcol) = accY;
+    RSK.dataArrays{scheduleId}.values(:,accZcol) = accZ;
+    RSK.dataArrays{scheduleId}.values(:,accTcol) = (tempX + tempY + tempZ)/3;
+
+    logentry = sprintf('APT temperature and accelerations for schedule %d derived from period data.', scheduleId);
+    RSK = RSKappendtolog(RSK, logentry);
+end
+
+RSK = appendnanchannel(RSK, schedule_list, accXcol);
+RSK = appendnanchannel(RSK, schedule_list, accYcol);
+RSK = appendnanchannel(RSK, schedule_list, accZcol);
+RSK = appendnanchannel(RSK, schedule_list, accTcol);
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
     %% Nested Functions
     function [ acceleration,temperature ] = deriveParos( accPeriods,tempPeriods,tempCoefficients,accCoefficients )
     % Returns the acceleration for each axis and the temperature
     % periods in seconds
     % output acceleration in m/s^-2
-    % output temperature in °C
+    % output temperature in degrees C
 
     u0 = tempCoefficients(1);
     y1 = tempCoefficients(2);

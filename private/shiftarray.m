@@ -30,7 +30,7 @@ function out = shiftarray(in, shift, edgepad)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-08-30
+% Last revision: 2026-05-26
 
 if nargin == 2
     edgepad = 'mirror';
@@ -53,7 +53,7 @@ switch lower(edgepad)
     case 'union'
         inpad = nanpad(in, abs(shift));
     otherwise
-        RSKerror('edgepad argument is not recognized. Must be ''mirror'', ''nan'', or ''zeroorderhold''');
+        RSKerror('edgepad argument is not recognised. Must be ''mirror'', ''nan'', or ''zeroorderhold''');
 end
 
 
@@ -66,7 +66,12 @@ end
 
 out = inpad(Ilag);
 if strcmpi(edgepad, 'union')
-    out = out(~isnan(out));
+    if shift > 0
+        out = out(shift+1:end); % Shift forward (remove first 'shift' elements)
+    elseif shift < 0
+        out = out(1:end+shift); % Shift backward (remove last 'abs(shift)' elements)
+    end    
+
 end
 
 end
