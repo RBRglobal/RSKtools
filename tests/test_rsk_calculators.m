@@ -237,6 +237,23 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
             end
         end
 
+        function test_deriveBPR_idempotent(testCase)
+        % Regression: calling RSKderiveBPR repeatedly must re-derive in place,
+        % not accumulate BPR pressure2/3, ... channels on the same RSK.
+            rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.BPR_RSK));
+            rsk = RSKreaddata(rsk);
+            rsk = RSKderiveBPR(rsk);
+            nAfterOne = numel(rsk.channels);
+            rsk = RSKderiveBPR(rsk);
+            rsk = RSKderiveBPR(rsk);
+            testCase.verifyEqual(numel(rsk.channels), nAfterOne, ...
+                'RSKderiveBPR must re-derive in place, not accumulate channels.');
+            names = {rsk.channels.longName};
+            bpr = sort(names(contains(names, 'BPR pressure')));
+            testCase.verifyEqual(bpr, {'BPR pressure1', 'BPR pressure2'}, ...
+                'Repeated RSKderiveBPR must keep the same BPR pressure channels.');
+        end
+
         function test_deriveA0A(testCase)
             rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.BPR_RSK));
             rsk = RSKreaddata(rsk);
