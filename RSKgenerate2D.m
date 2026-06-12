@@ -8,8 +8,8 @@ function RSK = RSKgenerate2D(RSK, varargin)
 % The matrix has dimensions MxNxP, where M is the number depth or pressure 
 % levels, N is the number of profiles, and P is the number of channels.  
 % Arranged in this way, the matrices are useful for analysis and for 2D 
-% visualization (RSKimages uses RSKgenerate2D). It may be particularly 
-% useful for users wishing to visualize multidimensional data without using
+% visualisation (RSKimages uses RSKgenerate2D). It may be particularly 
+% useful for users wishing to visualise multidimensional data without using
 % RSKimages. Each profile must be placed on a common reference grid before 
 % using RSKgenerate2D (see RSKbinaverage). 
 %
@@ -32,7 +32,14 @@ function RSK = RSKgenerate2D(RSK, varargin)
 %                reference - Channel that will be used as y dimension. 
 %                      Default is 'Sea Pressure', can be any other channel.
 %
-% Output:
+%                schedule - Schedule to work on. Can be a schedule name
+%                      (string) or
+%                      'default'. Here 'default' is the reserved generic
+%                      default selector, not a literal label: it resolves
+%                      to the schedule with the most non-NaN Conductivity
+%                      samples, then Temperature, then schedule 1.
+%
+% Outputs:
 %     RSK - Structure, with RSK.im field containing data, channel, profile,
 %     direction and reference channel information.
 %
@@ -44,7 +51,7 @@ function RSK = RSKgenerate2D(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-01-06
+% Last revision: 2026-06-02
 
 
 checkDirection = @(x) ischar(x) || isempty(x);
@@ -55,6 +62,7 @@ addParameter(p, 'channel', 'all');
 addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', '', checkDirection);
 addParameter(p, 'reference', 'Sea Pressure', @ischar);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -62,19 +70,29 @@ channel = p.Results.channel;
 profile = p.Results.profile;
 direction = p.Results.direction;
 reference = p.Results.reference;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
+
+data = RSK.dataArrays{scheduleId};
 
 
 checkDataField(RSK)
 
 if isempty(direction);
-    if isfield(RSK.data,'direction') && all(ismember({RSK.data.direction},'up'))
+    % Auto-detect direction from the SELECTED casts only (the requested
+    % profiles, resolved direction-agnostically), not from every cast in the
+    % schedule. On a mixed up+down file this lets a selection whose casts are
+    % all upcasts resolve to 'up' instead of defaulting to 'down' and erroring
+    % when the selected profile has no downcast.
+    selidx = getdataindex(RSK, profile, '', 'scheduleId', scheduleId);
+    if isfield(data,'direction') && all(ismember({data(selidx).direction},'up'))
         direction = 'up';
-    elseif isfield(RSK.data,'direction')
+    elseif isfield(data,'direction')
         direction = 'down';
     end
 end
 
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction, 'scheduleId', scheduleId);
 chanCol = [];
 channels = cellchannelnames(RSK, channel);
 for chan = channels
@@ -84,19 +102,20 @@ for chan = channels
 end
 YCol = getchannelindex(RSK, reference);
 
+binCenter = data(castidx(1)).values(:,YCol);
 for ndx = 1:length(castidx)-1
-    if length(RSK.data(castidx(ndx)).values(:,YCol)) == length(RSK.data(castidx(ndx+1)).values(:,YCol));
-        binCenter = RSK.data(castidx(ndx)).values(:,YCol);
-    else 
+    if length(data(castidx(ndx)).values(:,YCol)) == length(data(castidx(ndx+1)).values(:,YCol));
+        binCenter = data(castidx(ndx)).values(:,YCol);
+    else
         RSKerror('The reference channel data of all the selected profiles must be identical. Use RSKbinaverage.m for selected cast direction.')
     end
 end
 
-RSK.im.x = cellfun( @(x)  min(x), {RSK.data(castidx).tstamp});
+RSK.im.x = cellfun( @(x)  min(x), {data(castidx).tstamp});
 RSK.im.y = binCenter;
 RSK.im.channel = chanCol;
 if isempty(profile)
-    RSK.im.profile = unique([RSK.data.profilenumber]);
+    RSK.im.profile = unique([data.profilenumber]);
 else
     RSK.im.profile = profile;
 end
@@ -109,10 +128,13 @@ k = 1;
 for c = chanCol
     binValues = NaN(length(binCenter), length(castidx));
     for ndx = 1:length(castidx)
-        binValues(:,ndx) = RSK.data(castidx(ndx)).values(:,c);
+        binValues(:,ndx) = data(castidx(ndx)).values(:,c);
     end
     RSK.im.data(:,:,k) = binValues;
     k = k + 1;
 end
-end
 
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
+
+end

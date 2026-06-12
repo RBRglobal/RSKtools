@@ -10,7 +10,7 @@ function [RSK, flagidx] = RSKremoveloops(RSK, varargin)
 % desired cast direction (forming a loop). The flagged data is replaced 
 % with NaNs. All logger channels except depth are affected.    
 % 
-% Profiling speed is estimated by differenciating depth. The depth channel 
+% Profiling speed is estimated by differentiating depth. The depth channel 
 % is first smoothed with a 3-point running average to reduce noise. 
 % 
 % Inputs:
@@ -24,11 +24,22 @@ function [RSK, flagidx] = RSKremoveloops(RSK, varargin)
 %                threshold - Minimum speed at which the profile must
 %                      be taken. Defaults to 0.25 m/s.
 %
-%                visualize - To give a diagnostic plot on specified profile 
+%                accelerationThreshold - Minimum acceleration magnitude
+%                      below which samples are also flagged. Used in
+%                      combination with the speed threshold. Defaults
+%                      to -Inf (disabled).
+%
+%                visualize - To give a diagnostic plot on specified profile
 %                      number(s). Original, processed data and flagged
 %                      data will be plotted to show users how the algorithm
 %                      works. Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
 % Outputs:
 %    RSK - Structure with data filtered by threshold profiling speed and
 %          removal of loops.
@@ -45,7 +56,7 @@ function [RSK, flagidx] = RSKremoveloops(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-05-07
+% Last revision: 2026-06-01
 
 
 rsksettings = RSKsettings;
@@ -60,6 +71,7 @@ addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'threshold', rsksettings.loopThreshold, @isnumeric);
 addParameter(p, 'accelerationThreshold', -Inf, @isnumeric);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -68,6 +80,10 @@ direction = lower(p.Results.direction);
 threshold = p.Results.threshold;
 accelerationThreshold = p.Results.accelerationThreshold;
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
+
+data = RSK.dataArrays{scheduleId};
 
 
 checkDataField(RSK)
@@ -77,17 +93,17 @@ catch
     RSKerror('RSKremoveloops requires a depth channel to calculate velocity (m/s). Use RSKderivedepth...');
 end
 
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
 if visualize ~= 0; 
-    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); 
+    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId); 
     diagChanCol = [getchannelindex(RSK, 'Conductivity'), getchannelindex(RSK, 'Temperature')];
 end
 
 k = 1;
 for ndx = castidx
-    d = RSK.data(ndx).values(:,Dcol);
+    d = data(ndx).values(:,Dcol);
     depth = runavg(d, 3, 'nan');
-    time = RSK.data(ndx).tstamp;
+    time = data(ndx).tstamp;
 
     velocity = calculatevelocity(depth, time);
     acc = calculatevelocity(velocity, time);
@@ -103,13 +119,14 @@ for ndx = castidx
     end
     
     flagChannels = ~ismember({RSK.channels.longName},{'Depth','Pressure','Sea Pressure'});
-    RSK.data(ndx).values(flag,flagChannels) = NaN;
+    data(ndx).values(flag,flagChannels) = NaN;
     flagidx(k).index = find(flag);  
+    RSK.dataArrays{scheduleId} = data;
     if visualize ~= 0      
         for d = diagndx;
             if ndx == d;
                 figure
-                doDiagPlot(RSK,raw,'index',find(flag),'ndx',ndx,'channelidx',diagChanCol,'fn',mfilename); 
+                doDiagPlot(RSK,raw,'index',find(flag),'ndx',ndx,'channelidx',diagChanCol,'fn',mfilename,'scheduleId',scheduleId); 
             end
         end
     end 
@@ -118,7 +135,10 @@ end
 
 
 logdata = logentrydata(RSK, profile, direction);
-logentry = ['Samples measured at a profiling velocity less than ' num2str(threshold) ' m/s were replaced with NaN on ' logdata '.'];
+logentry = ['Schedule ' num2str(scheduleId) ' samples measured at a profiling velocity less than ' num2str(threshold) ' m/s were replaced with NaN on ' logdata '.'];
 RSK = RSKappendtolog(RSK, logentry);
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

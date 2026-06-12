@@ -11,8 +11,8 @@ function [v, vsnMajor, vsnMinor]  = readfirmwarever(RSK)
 % Inputs:
 %    RSK - Structure containing the logger metadata returned by RSKopen.
 %
-% Output:
-%    v - Lastest version of the firmware
+% Outputs:
+%    v - Latest version of the firmware
 %    vsnMajor - Latest version number of category major
 %    vsnMinor - Latest version number of category minor
 %    vsnPatch - Latest version number of category patch
@@ -22,7 +22,7 @@ function [v, vsnMajor, vsnMinor]  = readfirmwarever(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-09-14
+% Last revision: 2026-05-26
 
 if iscompatibleversion(RSK, 1, 12, 2) && isfield(RSK.instruments,'firmwareVersion');
     v = RSK.instruments.firmwareVersion;

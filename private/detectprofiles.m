@@ -33,16 +33,16 @@ function wwevt = detectprofiles(pressure, timestamp, conductivity, pressureThres
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-11-14
+% Last revision: 2025-02-18
 
 %% Set up
 detectcaststate = 0; % 0 unknown, 1 down, 2 up
 hasC = ~isempty(conductivity);
 
-indx = ~(isnan(pressure) | isnan(conductivity))
-pressure = pressure(indx)
-conductivity=conductivity(indx)
-timestamp = timestamp(indx)
+indx = ~(isnan(pressure) | isnan(conductivity));
+pressure = pressure(indx);
+conductivity=conductivity(indx);
+timestamp = timestamp(indx);
 
 %% The Profile Detection
 k = 1;

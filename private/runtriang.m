@@ -23,7 +23,7 @@ function out = runtriang(in, windowLength, edgepad)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-21
+% Last revision: 2020-01-20
 
 if nargin == 2
     edgepad = 'mirror';

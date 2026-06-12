@@ -9,8 +9,12 @@ function newfile = RSK2RSK(RSK, varargin)
 % data in a sqlite file that is readable by Ruskin. The new rsk file is in 
 % "EPdesktop" format, which is the simplest Ruskin table schema. RSK2RSK 
 % effectively provides a convenient method for Matlab users to easily share
-% post-processed RBR logger data with others without recourse to CSV, MAT, 
-% or ODV files. 
+% post-processed RBR logger data with others without recourse to CSV, MAT,
+% or ODV files.
+%
+% RSK2RSK only supports the v2 schema. A 3.0.0+ RSK (which includes all
+% multi-schedule files) raises an error; use RSK2RSKFULL for those, which
+% preserves the original schema.
 %
 % Inputs:
 %    [Required] - RSK - rsk structure
@@ -34,7 +38,7 @@ function newfile = RSK2RSK(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-09-23
+% Last revision: 2026-05-26
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
@@ -46,6 +50,11 @@ RSK = p.Results.RSK;
 outputdir = p.Results.outputdir;
 suffix = p.Results.suffix;
 
+version = RSK.dbInfo.version;
+
+if str2double(strtok(RSK.dbInfo(end).version, '.')) >= 3
+    RSKerror('RSK2RSK only supports the v2 schema; this RSK uses a 3.0.0+ schema (including all multi-schedule files), please use RSK2RSKFULL')
+end
 
 newfile = setupOutputFilename(RSK,suffix);
 data = convertProfilesIntoTimeseries(RSK);
@@ -73,9 +82,10 @@ function newfile = setupOutputFilename(RSK,suffix)
     newfile = [name '_' suffix '.rsk'];
 end
 
-function data = convertProfilesIntoTimeseries(RSK)   
-    data.tstamp = cat(1,RSK.data(:).tstamp);
-    data.values = cat(1,RSK.data(:).values);
+function data = convertProfilesIntoTimeseries(RSK)
+    d = RSK.dataArrays{1};
+    data.tstamp = cat(1,d(:).tstamp);
+    data.values = cat(1,d(:).values);
 end
 
 function [data, nchannel] = removeRepeatedTimestamp(data)
@@ -86,12 +96,21 @@ end
 
 function createSchema(nchannel)
     mksqlite('CREATE TABLE IF NOT EXISTS dbInfo (version VARCHAR(50) PRIMARY KEY, type VARCHAR(50))')
-    mksqlite('CREATE TABLE IF NOT EXISTS instruments (serialID INTEGER PRIMARY KEY, model TEXT NOT NULL)');
-    mksqlite('CREATE TABLE IF NOT EXISTS channels (channelID INTEGER PRIMARY KEY,shortName TEXT NOT NULL,longName TEXT NOT NULL,units TEXT,isMeasured BOOLEAN,isDerived BOOLEAN)');
+    mksqlite('CREATE TABLE IF NOT EXISTS instruments (instrumentID INTEGER PRIMARY KEY, serialID INTEGER, model TEXT NOT NULL, firmwareVersion TEXT, firmwareType INTEGER, partNumber TEXT  )');
+    mksqlite('CREATE TABLE IF NOT EXISTS channels (channelID INTEGER PRIMARY KEY,shortName TEXT NOT NULL,longName TEXT NOT NULL,units TEXT,isMeasured BOOLEAN,isDerived BOOLEAN, label TEXT NOT NULL DEFAULT '''')');
     mksqlite('CREATE TABLE IF NOT EXISTS deployments (deploymentID INTEGER PRIMARY KEY, serialID INTEGER, comment TEXT, loggerStatus TEXT, firmwareVersion TEXT, loggerTimeDrift long, timeOfDownload long, name TEXT, sampleSize INTEGER, hashtag INTEGER)');
-    mksqlite('CREATE TABLE IF NOT EXISTS schedules (scheduleID INTEGER PRIMARY KEY, deploymentID INTEGER NOT NULL, samplingPeriod long, repetitionPeriod long, samplingCount INTEGER, mode TEXT, altitude DOUBLE, gate VARCHAR(512))');
+    % Mirror Ruskin's EPdesktop layout (and pyRSKtools RSK2RSK): the schedules row
+    % holds only mode/gate; period details live in a mode-specific table below, so
+    % Ruskin can build the correct Schedule subclass (continuous, burst, ...).
+    mksqlite('CREATE TABLE IF NOT EXISTS schedules (scheduleID INTEGER PRIMARY KEY, instrumentID INTEGER, mode TEXT NOT NULL, gate VARCHAR(512))');
+    mksqlite('CREATE TABLE IF NOT EXISTS continuous (continuousID INTEGER PRIMARY KEY, scheduleID INTEGER NOT NULL, samplingPeriod long NOT NULL)');
+    mksqlite('CREATE TABLE IF NOT EXISTS burst (burstID INTEGER PRIMARY KEY, scheduleID INTEGER NOT NULL, samplingPeriod long NOT NULL, repetitionPeriod long NOT NULL, samplingCount INTEGER NOT NULL)');
+    mksqlite('CREATE TABLE IF NOT EXISTS wave (waveID INTEGER PRIMARY KEY, scheduleID INTEGER NOT NULL, samplingPeriod long NOT NULL, repetitionPeriod long NOT NULL, samplingCount INTEGER NOT NULL)');
+    mksqlite('CREATE TABLE IF NOT EXISTS tide (tideID INTEGER PRIMARY KEY, scheduleID INTEGER NOT NULL, samplingPeriod long NOT NULL, repetitionPeriod long NOT NULL, samplingCount INTEGER NOT NULL)');
+    mksqlite('CREATE TABLE IF NOT EXISTS average (averageID INTEGER PRIMARY KEY, scheduleID INTEGER NOT NULL, samplingPeriod long NOT NULL, repetitionPeriod long NOT NULL, samplingCount INTEGER NOT NULL)');
+    mksqlite('CREATE TABLE IF NOT EXISTS directional (directionalID INTEGER PRIMARY KEY, scheduleID INTEGER NOT NULL, direction VARCHAR(512) NOT NULL, fastPeriod long NOT NULL, slowPeriod long NOT NULL, fastThreshold DOUBLE NOT NULL, slowThreshold DOUBLE NOT NULL)');
     mksqlite('CREATE TABLE IF NOT EXISTS epochs (deploymentID INTEGER PRIMARY KEY, startTime LONG, endTime LONG)');
-    mksqlite('CREATE TABLE IF NOT EXISTS region (datasetID INTEGER NOT NULL,regionID INTEGER PRIMARY KEY,type VARCHAR(50),tstamp1 LONG,tstamp2 LONG,label VARCHAR(512),`description` TEXT)');
+    mksqlite('CREATE TABLE IF NOT EXISTS region (datasetID INTEGER NOT NULL,regionID INTEGER PRIMARY KEY,type VARCHAR(50),tstamp1 LONG,tstamp2 LONG,label VARCHAR(512),`description` TEXT, `collapsed` BOOLEAN)');
     mksqlite('CREATE TABLE IF NOT EXISTS regionCast (regionID INTEGER,regionProfileID INTEGER,type STRING,FOREIGN KEY(regionID) REFERENCES REGION(regionID) ON DELETE CASCADE )');
     mksqlite('CREATE TABLE IF NOT EXISTS regionProfile (regionID INTEGER,FOREIGN KEY(regionID) REFERENCES REGION(regionID) ON DELETE CASCADE )');
     mksqlite('CREATE TABLE IF NOT EXISTS regionGeoData (regionID INTEGER,latitude DOUBLE,longitude DOUBLE,FOREIGN KEY(regionID) REFERENCES REGION(regionID) ON DELETE CASCADE )');
@@ -131,11 +150,13 @@ function writeData(RSK,data,newfile)
 end
 
 function insertDbInfo(RSK)
-    formatAndTransact('INSERT INTO dbInfo VALUES','("%s","EPdesktop")',{RSK.dbInfo.version});
+    % RSK2RSK only writes v2 files (3.0.0+ is rejected above) in the EPdesktop data
+    % layout, so keep the source version and force the EPdesktop type.
+    formatAndTransact('INSERT INTO dbInfo VALUES','("%s","EPdesktop")',{RSK.dbInfo(end).version});
 end
 
 function insertInstruments(RSK)
-    formatAndTransact('INSERT INTO instruments VALUES','(%i,"%s")',{RSK.instruments.serialID, RSK.instruments.model});
+    formatAndTransact('INSERT INTO instruments VALUES','(%i,%i,"%s","%s",%i,"%s")',{RSK.instruments.instrumentID,RSK.instruments.serialID, RSK.instruments.model,RSK.instruments.firmwareVersion,RSK.instruments.firmwareType,RSK.instruments.partNumber});
 end
 
 function insertDeployments(RSK,data,newfile)
@@ -143,12 +164,48 @@ function insertDeployments(RSK,data,newfile)
 end
 
 function insertSchedules(RSK)
-    if isstruct(readsamplingperiod(RSK))
-        sp = 1;
-    else
-        sp = 1000*readsamplingperiod(RSK);
+    for i = 1:RSK.scheduleNumber
+        sched = RSK.schedules(i);
+        if isfield(sched, 'instrumentID') && ~isempty(sched.instrumentID)
+            instrumentID = sched.instrumentID;
+        else
+            instrumentID = RSK.instruments.instrumentID;
+        end
+        gate = '';
+        if isfield(sched, 'gate') && ~isempty(sched.gate)
+            gate = sched.gate;
+        end
+        formatAndTransact('INSERT INTO schedules (scheduleID,instrumentID,mode,gate) VALUES', ...
+            '(%i,%i,"%s","%s")', {sched.scheduleID, instrumentID, sched.mode, gate});
+
+        % Write the mode-specific table so Ruskin can build the right Schedule
+        % subclass (an empty mode table makes it throw a cast exception).
+        mode = lower(sched.mode);
+        if strcmpi(mode, 'ddsampling') && isfield(RSK, 'directional')
+            d = RSK.directional;
+            formatAndTransact(['INSERT INTO directional (directionalID,scheduleID,direction,' ...
+                'fastPeriod,slowPeriod,fastThreshold,slowThreshold) VALUES'], '(%i,%i,"%s",%i,%i,%f,%f)', ...
+                {d.directionalID, sched.scheduleID, d.direction, d.fastPeriod, d.slowPeriod, ...
+                 d.fastThreshold, d.slowThreshold});
+        elseif any(strcmpi(mode, {'burst','wave','tide','average'})) && isfield(RSK, mode)
+            m = RSK.(mode);
+            idcol = [mode 'ID'];
+            formatAndTransact(['INSERT INTO ' mode ' (' idcol ',scheduleID,samplingPeriod,' ...
+                'repetitionPeriod,samplingCount) VALUES'], '(%i,%i,%i,%i,%i)', ...
+                {m.(idcol), sched.scheduleID, m.samplingPeriod, m.repetitionPeriod, m.samplingCount});
+        else
+            % continuous (the default single-period mode)
+            if isfield(RSK, 'continuous') && isfield(RSK.continuous, 'samplingPeriod')
+                contID = RSK.continuous.continuousID;
+                sp = RSK.continuous.samplingPeriod;
+            else
+                contID = i;
+                sp = 1000 * readsamplingperiod(RSK, i);
+            end
+            formatAndTransact('INSERT INTO continuous (continuousID,scheduleID,samplingPeriod) VALUES', ...
+                '(%i,%i,%i)', {contID, sched.scheduleID, sp});
+        end
     end
-    formatAndTransact('INSERT INTO schedules (scheduleID,deploymentID,samplingPeriod,mode,gate) VALUES','(%i,%i,%i,"%s","%s")',{RSK.schedules.scheduleID, RSK.deployments.deploymentID, sp, RSK.schedules.mode, RSK.schedules.gate});
 end
 
 function insertEpochs(RSK,data) 
@@ -156,7 +213,11 @@ function insertEpochs(RSK,data)
 end
 
 function insertChannels(RSK)
-    formatAndTransact('INSERT INTO channels (channelID,shortName,longName,units ,isMeasured ,isDerived )  VALUES','(%i,"%s","%s","%s",1,0)',{RSK.channels.channelID;RSK.channels.shortName;RSK.channels.longName;RSK.channels.units});       
+    % Write `label` (= longName) too: Ruskin displays the label, falling back to a
+    % shortName->name lookup when it is empty. A derived channel that inherits its
+    % source's shortName (e.g. Temperature Corrected -> temp21) would otherwise show
+    % under the source channel's name. (pyRSKtools RSK2RSK sets label the same way.)
+    formatAndTransact('INSERT INTO channels (channelID,shortName,longName,units,isMeasured,isDerived,label) VALUES','(%i,"%s","%s","%s",1,0,"%s")',{RSK.channels.channelID;RSK.channels.shortName;RSK.channels.longName;RSK.channels.units;RSK.channels.longName});
 end
 
 function insertData(data)
@@ -189,9 +250,17 @@ end
 
 function insertRegion(RSK)
     if isfield(RSK.region,'description');
-        formatAndTransact('INSERT INTO region (datasetID,regionID,type,tstamp1,tstamp2,label,description) VALUES','(%i,%i,"%s",%i,%i,"%s","%s")',struct2cell(RSK.region));       
+        if isfield(RSK.region,'collapsed');
+            formatAndTransact('INSERT INTO region (datasetID,regionID,type,tstamp1,tstamp2,label,description,collapsed) VALUES','(%i,%i,"%s",%i,%i,"%s","%s",%i)',struct2cell(RSK.region));
+        else   
+        formatAndTransact('INSERT INTO region (datasetID,regionID,type,tstamp1,tstamp2,label,description) VALUES','(%i,%i,"%s",%i,%i,"%s","%s")',struct2cell(RSK.region));   
+        end    
     else
+        if isfield(RSK.region,'collapsed');
+            formatAndTransact('INSERT INTO region (datasetID,regionID,type,tstamp1,tstamp2,label,collapsed) VALUES','(%i,%i,"%s",%i,%i,"%s",%i)',struct2cell(RSK.region));
+        else 
         formatAndTransact('INSERT INTO region (datasetID,regionID,type,tstamp1,tstamp2,label) VALUES','(%i,%i,"%s",%i,%i,"%s")',struct2cell(RSK.region));       
+        end
     end
 end
 

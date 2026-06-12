@@ -1,13 +1,21 @@
-function RSK = deriveO2saturation(RSK)
+function RSK = deriveO2saturation(RSK,varargin)
 
-% deriveO2saturation - Derive O2 saturation from measured O2 concentration 
+% deriveO2saturation - Derive O2 saturation from measured O2 concentration
 % using equation from Garcia and Gordon, 1992.
 %
 % Syntax: [RSK] = deriveO2saturation(RSK)
 %
-% Inputs: 
-%    RSK - Structure containing measured O2 concentration in unit of
-%          µmol/l, ml/l or mg/l.
+% Inputs:
+%    [Required] - RSK - Structure containing measured O2 concentration in unit of
+%                 umol/l, ml/l or mg/l.
+%
+%    [Optional] - schedules - schedule(s) to derive for. Default is 'all'.
+%                 Can be 'all', 'default', a schedule label string,
+%                 numeric schedule ID/vector, or a cell array of label
+%                 strings / numeric IDs. Here 'default' is the reserved
+%                 generic default selector, not a literal label: it
+%                 resolves to the schedule with the most non-NaN
+%                 Conductivity samples, then Temperature, then schedule 1.
 %
 % Outputs:
 %    RSK - Structure containing derived O2 saturation in unit of %.
@@ -20,48 +28,73 @@ function RSK = deriveO2saturation(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-08-31
-
+% Last revision: 2026-06-01
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
-parse(p, RSK)
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || iscell(x));
+parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
+schedules = p.Results.schedules;
+
+schedule_list = getscheduleslist(RSK,schedules);
 
 
-if ~any(strcmp({RSK.channels.longName}, 'Salinity'))
-    RSKerror('RSKderiveO2saturation needs salinity channel. Use RSKderivesalinity...')
-end
+requiresalinity(RSK);
 
 % Find temperature and salinity data column
 TCol = getchannelindex(RSK,'Temperature');
 SCol = getchannelindex(RSK,'Salinity');
-O2CCol = find(strncmpi({RSK.channels.longName},'Dissolved O2',12) & ...
-         ismember({RSK.channels.units},{'µmol/l', 'ml/l','mg/l'}));
+O2CCol = o2channelindex(RSK, 'concentration');
+
 
 if ~any(O2CCol)
     RSKerror('RSK file does not contain any O2 concentration channel.')
 end
 
-castidx = getdataindex(RSK);
-for c = O2CCol    
-    suffix = sum(strncmpi('Dissolved O2',{RSK.channels.longName},12)) + 1;
-    RSK = addchannelmetadata(RSK, 'shortName','ddox01', 'longName',['Dissolved O2' num2str(suffix)], 'units','%', 'unitsPlainText','%');
-    O2SCol = getchannelindex(RSK, ['Dissolved O2' num2str(suffix)]);
-    
-    for ndx = castidx
-        temp = RSK.data(ndx).values(:,TCol);
-        sal = RSK.data(ndx).values(:,SCol);
-        oxcon = RSK.data(ndx).values(:,c); 
-        unit = RSK.channels(c).units;
-        oxsat = con2sat_GG(oxcon, temp, sal, unit);
-        RSK.data(ndx).values(:,O2SCol) = oxsat;
-    end     
+channel_list = casttovector(TCol,SCol,O2CCol);
+
+k=3;
+for c = O2CCol
+    % Reuse the existing saturation channel if present (overwrite in place,
+    % like pyrsktools); only create one when none exists.
+    O2SCol = o2channelindex(RSK, 'saturation');
+    if isempty(O2SCol)
+        suffix = sum(strncmpi('Dissolved O2',{RSK.channels.longName},12)) + 1;
+        RSK = addchannelmetadata(RSK, 'shortName','ddox01', 'longName',['Dissolved O2' num2str(suffix)], 'units','%', 'unitsPlainText','%');
+        O2SCol = getchannelindex(RSK, ['Dissolved O2' num2str(suffix)]);
+    end
+
+    % Fetch the required data for each schedule
+    if RSK.scheduleNumber > 1
+        dataref = getrefdataset(RSK, channel_list);
+        data_list = filldataset(RSK, schedule_list, channel_list, dataref);
+    else
+        data_list = {RSK.dataArrays{1}};
+    end
+
+    % Compute for each schedule
+    for i = 1:numel(data_list)
+        data = data_list{i};
+        scheduleId = schedule_list(i);
+
+        castidx = getdataindex(RSK,'scheduleId',scheduleId);
+        for ndx = castidx
+            temp = data(ndx).values(:,TCol);
+            sal = data(ndx).values(:,SCol);
+            oxcon = data(ndx).values(:,c);
+            unit = RSK.channels(c).units;
+            oxsat = con2sat_GG(oxcon, temp, sal, unit);
+            RSK.dataArrays{scheduleId}(ndx).values(:,O2SCol) = oxsat;
+        end
+        logentry = sprintf('O2 saturation for schedule %d in unit of %s is derived from measured O2 concentration.',scheduleId,unit);
+        RSK = RSKappendtolog(RSK, logentry);
+    end
+    k=k+1;
 end
 
-logentry = ('O2 saturation in unit of % is derived from measured O2 concentration.');
-RSK = RSKappendtolog(RSK, logentry);
+RSK = appendnanchannel(RSK, schedule_list, O2SCol);
 
 %% Nested function - derive saturation using Gorcia and Gordon equation
 function oxsat = con2sat_GG(oxcon, temp, sal, unit)
@@ -76,17 +109,20 @@ function oxsat = con2sat_GG(oxcon, temp, sal, unit)
            + sal .* sal * gc0;
     coef = exp(coef);
 
+    % The unit comes from the concentration channel, which may carry the
+    % micro sign (e.g. 'µmol/L'); normalise it (micro -> 'u', lower case)
+    % before matching so it is recognised like the ASCII 'umol/l'.
+    unit = strrep(strrep(lower(unit), char(181), 'u'), char(956), 'u');
     switch unit
-        case 'µmol/l'
-            oxsat = (2.2414) * oxcon ./ coef; 
+        case 'umol/l'
+            oxsat = (2.2414) * oxcon ./ coef;
         case 'ml/l'
-            oxsat = (2.2414/44.659) * oxcon ./ coef; 
+            oxsat = (2.2414/44.659) * oxcon ./ coef;
         case 'mg/l'
             oxsat = (1.4276 * 2.2414/44.659) * oxcon ./ coef;
         otherwise
-            RSKerror('O2 concentration channel must be in unit of µmol/l, ml/l or mg/l.')
-    end        
+            RSKerror('O2 concentration channel must be in unit of umol/l, ml/l or mg/l.')
+    end
 end
 
 end
-

@@ -14,7 +14,7 @@ function varargout = RSKplotburstdata(RSK, varargin)
 %                       in a cell, if no value is given it will plot all
 %                       channels. 
 %
-% Output:
+% Outputs:
 %    [Optional] - handles - Line object of the plot.
 %
 %                 axes - Axes object of the plot.
@@ -28,7 +28,7 @@ function varargout = RSKplotburstdata(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-09-13
+% Last revision: 2026-03-30
 
 
 p = inputParser;

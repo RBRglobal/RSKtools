@@ -14,7 +14,7 @@ function [RSK, geodata] = readgeodata(RSK, varargin)
 %    UTCdelta - The offset of the timestamp. Uses the input value, if none
 %               the value in the epochs field, if none, 0.
 %
-% Output:
+% Outputs:
 %    RSK - Structure containing previously present logger metadata as well
 %          as geodata.
 %
@@ -25,7 +25,7 @@ function [RSK, geodata] = readgeodata(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-09-14
+% Last revision: 2026-03-30
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);

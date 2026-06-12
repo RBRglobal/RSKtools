@@ -63,7 +63,16 @@ function RSK2CSV(RSK, varargin)
 %
 %                 comment - Extra comments to attach to the end of the
 %                 header.
-%
+% 
+%                 schedules - which schedule(s) this function should
+%                 export. Default is 'all', which exports all schedules
+%                 with each schedule in a separate CSV. Can be 'all',
+%                 'default', a label string,
+%                 or cell array of label strings. Here
+%                 'default' is the reserved generic default selector, not
+%                 a literal label: it resolves to the schedule with the
+%                 most non-NaN Conductivity samples, then Temperature,
+%                 then schedule 1.
 % Outputs:
 %
 %    CSV file - Output CSV file contains logger metadata, processing
@@ -78,8 +87,7 @@ function RSK2CSV(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-04-08
-
+% Last revision: 2026-06-01
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
@@ -88,6 +96,7 @@ addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], @ischar);
 addParameter(p, 'outputdir', pwd);
 addParameter(p, 'comment', [], @ischar);
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || isnumeric(x) || iscell(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -96,25 +105,28 @@ profile = p.Results.profile;
 outputdir = p.Results.outputdir;
 comment = p.Results.comment;
 direction = p.Results.direction;
+schedules = p.Results.schedules;
+
+schedule_list = getscheduleslist(RSK,schedules);
 
 
 if exist(outputdir, 'dir') ~= 7
-    RSKerror('Input directory does not exist.')
+    RSKerror('Output directory does not exist.')
 end
 
 checkDataField(RSK)
 
 % Check if the structure comes from RSKreaddata or RSKreadprofiles?
-isProfile = isfield(RSK.data,'direction');
+isProfile = isfield(RSK.dataArrays{1},'direction');
 
 if ~isProfile && (~isempty(profile) || ~isempty(direction))
-    RSKerror('RSK structure is not organized into profiles. Use RSKreadprofiles or RSKtimeseries2profiles.');
+    RSKerror('RSK structure is not organised into profiles. Use RSKreadprofiles or RSKtimeseries2profiles.');
 end
 
 if isempty(direction); direction = 'both'; end;
 
 if ~strcmp('both', direction) && isProfile && ...
-    (all(strcmp('up',{RSK.data.direction})) && ~strcmp(direction,'up') || all(strcmp('down',{RSK.data.direction})) && ~strcmp(direction,'down'))
+    (all(strcmp('up',{RSK.dataArrays{1}.direction})) && ~strcmp(direction,'up') || all(strcmp('down',{RSK.dataArrays{1}.direction})) && ~strcmp(direction,'down'))
     RSKerror('Requested cast direction or profile does not exist in RSK structure, use RSKreadprofiles.')
 end
 
@@ -137,9 +149,6 @@ try
 catch
 end
 
-% Sample period
-sampleperiod = readsamplingperiod(RSK);
-
 % Fix up variable names by replacing spaces with underscores
 RBR.channelnames = strrep(RBR.channelnames,' ','_');
 
@@ -147,144 +156,159 @@ RBR.channelnames = strrep(RBR.channelnames,' ','_');
 RBR.starttime = datestr(RSK.epochs.startTime, 'dd/mm/yyyy HH:MM:SS PM');
 RBR.endtime = datestr(RSK.epochs.endTime, 'dd/mm/yyyy HH:MM:SS PM');
 
-% Set up data tables and output accordingly. When the structure comes from
-% RSKreaddata, one CSV file is saved, when it comes from RSKreadprofiles,
-% multiple CSV files are saved.
-[~,inputfilename,~] = fileparts(RSK.toolSettings.filename);
-filename = ([inputfilename '.csv']); 
-nchannels = length(channels);
-fmt_time = 'yyyy-mm-dd HH:MM:ss.FFF';
-channel_name_unit = strcat(RBR.channelnames, {'('}, RBR.channelunits, {'),   '});
-if ~isProfile,
-    channel_name_unit{end} = strrep(channel_name_unit{end},',','');
-end
-log = RSK.log(:,2);
+for i = 1:numel(schedule_list)
+    scheduleId = schedule_list(i);
+    data = RSK.dataArrays{scheduleId};
 
-% Check if both upcast and downcast needs reading?
-directions = 1;
-if isfield(RSK,'profiles') && isfield(RSK.profiles,'order') && length(RSK.profiles.order) ~= 1 && strcmp(direction,'both')
-    directions = 2;
-end
+    % Sample period
+    sampleperiod = readsamplingperiod(RSK,scheduleId);
 
-% Determine output data format
-templen = num2str(round(median(cellfun(@length, channel_name_unit))));
-if isProfile, 
-    fmt_data = ['%s,',repmat(['%' templen '.4f,'], 1, nchannels), ['%' templen 's\n']];
-else
-    fmt_data = ['%s,',repmat(['%' templen '.4f,'], 1, nchannels-1), ['%' templen '.4f'], '\n'];
-end
+    % Set up data tables and output accordingly. When the structure comes from
+    % RSKreaddata, one CSV file is saved, when it comes from RSKreadprofiles,
+    % multiple CSV files are saved.
+    [~,inputfilename,~] = fileparts(RSK.toolSettings.filename);
+    if RSK.scheduleNumber >1
+        filename = ([inputfilename '_schedule' num2str(scheduleId) '.csv']); 
+    else
+        filename = ([inputfilename '.csv']); 
+    end
+    nchannels = length(channels);
+    fmt_time = 'yyyy-mm-dd HH:MM:ss.FFF';
+    channel_name_unit = strcat(RBR.channelnames, {'('}, RBR.channelunits, {'),   '});
+    if ~isProfile,
+        channel_name_unit{end} = strrep(channel_name_unit{end},',','');
+    end
+    log = RSK.log(:,2);
 
-% Determine which profile(s) for output
-if isProfile,
-    select_cast = getdataindex(RSK, profile, direction);
-else
-    select_cast = 1;
-end
+    % Check if both upcast and downcast needs reading?
+    directions = 1;
+    if isfield(RSK,'profiles') && isfield(RSK.profiles,'order') && length(RSK.profiles.order) ~= 1 && strcmp(direction,'both')
+        directions = 2;
+    end
 
-for castidx = select_cast(1:directions:end); 
-    
-    for d = 1 : directions
+    % Determine output data format
+    templen = num2str(round(median(cellfun(@length, channel_name_unit))));
+    if isProfile, 
+        fmt_data = ['%s,',repmat(['%' templen '.4f,'], 1, nchannels), ['%' templen 's\n']];
+    else
+        fmt_data = ['%s,',repmat(['%' templen '.4f,'], 1, nchannels-1), ['%' templen '.4f'], '\n'];
+    end
+
+    % Determine which profile(s) for output
+    if isProfile,
+        select_cast = getdataindex(RSK, profile, direction,'scheduleId', scheduleId);
+    else
+        select_cast = 1;
+    end
+
+    for castidx = select_cast(1:directions:end); 
         
-        directionidx = castidx - 1 + d;
-        
-        RBR(directionidx).sampletimes = cellstr(datestr(RSK.data(directionidx).tstamp, fmt_time));
-        RBR(directionidx).data = RSK.data(directionidx).values(:,chanCol);     
-        data2fill{d} = [RBR(directionidx).sampletimes, num2cell(RBR(directionidx).data)];
-        
-        if isProfile
-            RBR(directionidx).castdirection = repmat(RSK.data(directionidx).direction(1), length(RBR(directionidx).sampletimes),1);
-            data2fill{d} = [data2fill{d}, cellstr(RBR(directionidx).castdirection)];
+        for d = 1 : directions
+            
+            directionidx = castidx - 1 + d;
+            
+            RBR(directionidx).sampletimes = cellstr(datestr(data(directionidx).tstamp, fmt_time));
+            RBR(directionidx).data = data(directionidx).values(:,chanCol);     
+            data2fill{d} = [RBR(directionidx).sampletimes, num2cell(RBR(directionidx).data)];
+            
+            if isProfile
+                RBR(directionidx).castdirection = repmat(data(directionidx).direction(1), length(RBR(directionidx).sampletimes),1);
+                data2fill{d} = [data2fill{d}, cellstr(RBR(directionidx).castdirection)];
+            end
         end
-    end
-    
-    % File name added with 'profile#' when rsk has profiles
-    if isProfile
-        filename = ([inputfilename, '_profile' num2str(RSK.data(castidx).profilenumber, '%04d') '.csv']); 
-    end
-
-    fid = fopen([outputdir filesep filename],'w');
-    
-    % Output header information
-    fprintf(fid,'%s\n','//Creator: RBR Ltd');
-    fprintf(fid,'%s\n',['//Create Time: ' datestr(now)]);
-    fprintf(fid,'%s\n',['//Instrument model firmware and serialID: ' RBR.name]);
-    fprintf(fid,'%s\n',['//Sample period: ' num2str(sampleperiod) ' second']);
-    fprintf(fid,'%s\n','//Processing history:');
-    for l = 1:length(log), fprintf(fid,'%s\n',['//' log{l}]); end
-    
-    if isfield(RSK.data,'cruise') && ~isempty(RSK.data(castidx).cruise)
-        temp = RSK.data(castidx).cruise;
-        fprintf(fid,'%s\n',['//Cruise: ' num2str(temp{1})]);
-    else
-        fprintf(fid,'%s\n','//Cruise:');
-    end
-    if isfield(RSK.data,'station') && ~isempty(RSK.data(castidx).station)
-        temp = RSK.data(castidx).station;
-        fprintf(fid,'%s\n',['//Station: ' num2str(temp{1})]);
-    else
-        fprintf(fid,'%s\n','//Station:');
-    end
-    if isfield(RSK.data,'latitude')
-        fprintf(fid,'%s\n',['//Latitude: ' num2str(RSK.data(castidx).latitude)]);
-    else
-        fprintf(fid,'%s\n','//Latitude:');
-    end
-    if isfield(RSK.data,'longitude')
-        fprintf(fid,'%s\n',['//Longitude: ' num2str(RSK.data(castidx).longitude)]);
-    else
-        fprintf(fid,'%s\n','//Longitude:');
-    end
-    if isfield(RSK.data,'depth')
-        fprintf(fid,'%s\n',['//Depth: ' num2str(RSK.data(castidx).depth)]);
-    else
-        fprintf(fid,'%s\n','//Depth:');
-    end
-    if isfield(RSK.data,'date') && ~isempty(RSK.data(castidx).date)
-        temp = RSK.data(castidx).date;
-        fprintf(fid,'%s\n',['//Date: ' num2str(temp{1})]);
-    else
-        fprintf(fid,'%s\n','//Date:');
-    end
-    if isfield(RSK.data,'weather') && ~isempty(RSK.data(castidx).weather)
-        temp = RSK.data(castidx).weather;
-        fprintf(fid,'%s\n',['//Weather: ' num2str(temp{1})]);
-    else
-        fprintf(fid,'%s\n','//Weather:');
-    end
-    if isfield(RSK.data,'crew') && ~isempty(RSK.data(castidx).crew)
-        temp = RSK.data(castidx).crew;
-        fprintf(fid,'%s\n',['//Crew: ' num2str(temp{1})]);
-    else
-        fprintf(fid,'%s\n','//Crew:'); 
-    end
-    if isfield(RSK.data,'comment');
-        temp = RSK.data(castidx).comment;
-        if ~isempty(temp), fprintf(fid,'%s\n',['//Comment: ' num2str(temp{1})]); end
-        if ~isempty(comment), fprintf(fid,'%s\n',['//' comment]); end
-    else
-        if ~isempty(comment), fprintf(fid,'%s\n',['//Comment: ' comment]); end
-    end
         
-    fprintf(fid,'\n');   
-    
-    % Output time and variable names and/or cast_direction
-    output_name = ['//Time(' fmt_time '),  ', channel_name_unit{:}];
-    if isProfile
-        output_name = [output_name, '  Cast_direction'];
-    end    
-    fprintf(fid, '%s  ', output_name);
-    fprintf(fid, '\n');
-    
-    % Output data 
-    for d = 1 : directions
-        outdata = data2fill{d}';
-        fprintf(fid, fmt_data, outdata{:});
+        % File name added with 'profile#' when rsk has profiles
+        if isProfile           
+            if RSK.scheduleNumber >1
+                filename = ([inputfilename '_schedule' num2str(scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']); 
+            else
+                filename = ([inputfilename, '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']); 
+            end
+        end
+
+        fid = fopen([outputdir filesep filename],'w');
+        
+        % Output header information
+        fprintf(fid,'%s\n','//Creator: RBR Ltd');
+        fprintf(fid,'%s\n',['//Create Time: ' datestr(now)]);
+        fprintf(fid,'%s\n',['//Instrument model firmware and serialID: ' RBR.name]);
+        fprintf(fid,'%s\n',['//Sample period: ' num2str(sampleperiod) ' second']);
+        fprintf(fid,'%s\n','//Processing history:');
+        for l = 1:length(log), fprintf(fid,'%s\n',['//' log{l}]); end
+        
+        if isfield(data,'cruise') && ~isempty(data(castidx).cruise)
+            temp = data(castidx).cruise;
+            fprintf(fid,'%s\n',['//Cruise: ' num2str(temp{1})]);
+        else
+            fprintf(fid,'%s\n','//Cruise:');
+        end
+        if isfield(data,'station') && ~isempty(data(castidx).station)
+            temp = data(castidx).station;
+            fprintf(fid,'%s\n',['//Station: ' num2str(temp{1})]);
+        else
+            fprintf(fid,'%s\n','//Station:');
+        end
+        if isfield(data,'latitude')
+            fprintf(fid,'%s\n',['//Latitude: ' num2str(data(castidx).latitude)]);
+        else
+            fprintf(fid,'%s\n','//Latitude:');
+        end
+        if isfield(data,'longitude')
+            fprintf(fid,'%s\n',['//Longitude: ' num2str(data(castidx).longitude)]);
+        else
+            fprintf(fid,'%s\n','//Longitude:');
+        end
+        if isfield(data,'depth')
+            fprintf(fid,'%s\n',['//Depth: ' num2str(data(castidx).depth)]);
+        else
+            fprintf(fid,'%s\n','//Depth:');
+        end
+        if isfield(data,'date') && ~isempty(data(castidx).date)
+            temp = data(castidx).date;
+            fprintf(fid,'%s\n',['//Date: ' num2str(temp{1})]);
+        else
+            fprintf(fid,'%s\n','//Date:');
+        end
+        if isfield(data,'weather') && ~isempty(data(castidx).weather)
+            temp = data(castidx).weather;
+            fprintf(fid,'%s\n',['//Weather: ' num2str(temp{1})]);
+        else
+            fprintf(fid,'%s\n','//Weather:');
+        end
+        if isfield(data,'crew') && ~isempty(data(castidx).crew)
+            temp = data(castidx).crew;
+            fprintf(fid,'%s\n',['//Crew: ' num2str(temp{1})]);
+        else
+            fprintf(fid,'%s\n','//Crew:'); 
+        end
+        if isfield(data,'comment');
+            temp = data(castidx).comment;
+            if ~isempty(temp), fprintf(fid,'%s\n',['//Comment: ' num2str(temp{1})]); end
+            if ~isempty(comment), fprintf(fid,'%s\n',['//' comment]); end
+        else
+            if ~isempty(comment), fprintf(fid,'%s\n',['//Comment: ' comment]); end
+        end
+            
+        fprintf(fid,'\n');   
+        
+        % Output time and variable names and/or cast_direction
+        output_name = ['//Time(' fmt_time '),  ', channel_name_unit{:}];
+        if isProfile
+            output_name = [output_name, '  Cast_direction'];
+        end    
+        fprintf(fid, '%s  ', output_name);
+        fprintf(fid, '\n');
+        
+        % Output data 
+        for d = 1 : directions
+            outdata = data2fill{d}';
+            fprintf(fid, fmt_data, outdata{:});
+        end
+
+        fclose(fid);
+
+        fprintf('Wrote: %s/%s\n', outputdir, filename);
+        
     end
-
-    fclose(fid);
-
-    fprintf('Wrote: %s/%s\n', outputdir, filename);
-    
-end
 
 end

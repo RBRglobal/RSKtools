@@ -29,12 +29,26 @@ function varargout = RSKplotprofiles(RSK, varargin)
 %                        subplot. Default is sea pressure, option for
 %                        depth or pressure.
 %
-% Output:
+%                 schedules - schedule(s) to plot. Default is 'all'. Can be
+%                       'all', 'default', a label string, a flat cell
+%                       array of labels to apply to all plotted channels,
+%                       or a per-channel cell array such as
+%                       {{'wave'},{'wave','continuous'}}.
+%                       Here 'default' is the reserved generic default
+%                       selector, not a literal label: it resolves to the
+%                       schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
+% 
+%                 referenceThreshold - points with reference-channel (yaxis) values below this threshold won't be plotted. Can be used to filter out the surface layer.
+%
+%                 showLegend - toggle the upcast/downcast legend on and off. Default is true.
+%
+% Outputs:
 %     [Optional] - handles - Line object of the plot.
 %
 %                  axes - Axes object of the plot.
 %
-% Examples:
+% Example:
 %    rsk = RSKopen('profiles.rsk');
 %    rsk = RSKreadprofiles(rsk, 'direction', 'down');
 %    % plot selective downcasts and output handles for customization 
@@ -45,7 +59,7 @@ function varargout = RSKplotprofiles(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-04-15
+% Last revision: 2026-06-01
 
 
 validDirections = {'down', 'up', 'both'};
@@ -60,6 +74,9 @@ addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'channel', 'all')
 addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'reference', 'Sea Pressure', checkReference)
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || isnumeric(x) || iscell(x));
+addParameter(p, 'referenceThreshold', -1000, @isnumeric);
+addParameter(p, 'showLegend', true, @islogical);
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -67,23 +84,40 @@ profile = p.Results.profile;
 channel = p.Results.channel;
 direction = p.Results.direction;
 reference = p.Results.reference;
+schedules = p.Results.schedules;
+referenceThreshold = p.Results.referenceThreshold;
+showLegend = p.Results.showLegend;
 
 
 if ~isfield(RSK,'data')
     RSKerror('The .data structure is missing from your variable. Perhaps you forgot to call RSKreaddata or RSKreadprofiles first?')
 else
-    if ~isfield(RSK.data,'direction')
+    if ~isfield(RSK.dataArrays{1},'direction')
         RSKerror('RSK contains no profiles, use RSKreadprofiles first.')
     end
 end
 
 chanCol = [];
 channels = cellchannelnames(RSK, channel);
-for chan = channels
+
+scheduleCell = resolveplotschedules(RSK, schedules, numel(channels));
+
+validChanCol = []; 
+validScheduleCell = {}; 
+
+for chIndex = 1:length(channels)
+    chan = channels{chIndex}; % Extract channel name
+    
+    % Skip 'Pressure', 'Sea Pressure', 'Depth'
     if ~(strcmp(chan, 'Pressure') || strcmp(chan, 'Sea Pressure') || strcmp(chan, 'Depth'))
-        chanCol = [chanCol getchannelindex(RSK, chan{1})];
+        validChanCol = [validChanCol getchannelindex(RSK, chan)];
+        validScheduleCell{end+1} = scheduleCell{chIndex}; % Keep corresponding scheduleCell
     end
 end
+
+% Update chanCol and scheduleCell
+chanCol = validChanCol;
+scheduleCell = validScheduleCell;
 numchannels = length(chanCol);
 
 if numchannels == 0;
@@ -117,6 +151,7 @@ for chan = chanCol
     
     ii = 1;
     for ndx = castidx(1:stepsize:end) 
+        handleIndex = 1;
         line1 = '-';
         line2 = '--';
 
@@ -125,15 +160,39 @@ for chan = chanCol
             line2 = '-';
         end
 
-        ydata = RSKy.data(ndx).values(:, ycol);
-        handles(ii,n) = plot(RSK.data(ndx).values(:, chan), ydata,'color',clrs(ii,:),'linestyle',line1);
-        hold on
+        for s = scheduleCell{n}
+            data = RSK.dataArrays{s};
+            ydata = RSKy.dataArrays{s}(ndx).values(:, ycol);
 
-        if stepsize > 1 && ndx+1 <= max(castidx)
-            ydata = RSKy.data(ndx+1).values(:, ycol);
-            handles(ii+1,n) = plot(RSK.data(ndx+1).values(:, chan), ydata,'color',clrs(ii,:),'linestyle',line2);
+            % Apply reference-channel threshold filter
+            validIdx = ydata > referenceThreshold;
+
+            % Only plot if validIdx has at least one true value
+            if any(validIdx)
+                handles(ii, handleIndex) = plot(data(ndx).values(validIdx, chan), ydata(validIdx), ...
+                                                'color', clrs(ii,:), 'linestyle', line1);
+                hold on;
+                handleIndex = handleIndex + 1;
+            end
         end
 
+        if stepsize > 1 && ndx+1 <= max(castidx)
+            for s = scheduleCell{n}
+                data = RSK.dataArrays{s};
+                ydata = RSKy.dataArrays{s}(ndx+1).values(:, ycol);
+
+                % Apply reference-channel threshold filter
+                validIdx = ydata > referenceThreshold;
+
+                % Only plot if validIdx has at least one true value
+                if any(validIdx)
+                    handles(ii+1, handleIndex) = plot(data(ndx+1).values(validIdx, chan), ydata(validIdx), ...
+                                                      'color', clrs(ii,:), 'linestyle', line2);
+                    handleIndex = handleIndex + 1;
+                end
+            end
+        end
+       
         pmax = max([pmax; ydata]);
         ii = ii+1;
         if stepsize > 1, 
@@ -149,9 +208,9 @@ for chan = chanCol
     grid on
 end
 
-if stepsize > 1 && strcmp(RSKy.data(1).direction,'up')
+if showLegend && stepsize > 1 && strcmp(RSKy.data(1).direction,'up')
     legend('upcast','downcast','location','best')
-elseif stepsize > 1 && strcmp(RSKy.data(1).direction,'down')
+elseif showLegend && stepsize > 1 && strcmp(RSKy.data(1).direction,'down')
     legend('downcast','upcast','location','best')
 end
 
@@ -159,6 +218,8 @@ ax = findall(gcf,'type','axes');
 set(ax, 'ydir', 'reverse')
 linkaxes(ax,'y')
 shg
+
+hold off
 
 if nargout == 0
     varargout = {};

@@ -25,7 +25,7 @@ function dnum = unixtime2datenum(utime)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-21
+% Last revision: 2020-01-03
 
 dnum = datenum(1970,1,1,0,0,utime)';
 

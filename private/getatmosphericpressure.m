@@ -19,7 +19,7 @@ function pAtm = getatmosphericpressure(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-28
+% Last revision: 2020-01-17
 
 rsksettings = RSKsettings;
 

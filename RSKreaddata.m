@@ -43,7 +43,7 @@ function RSK = RSKreaddata(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-07-10
+% Last revision: 2026-03-31
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
@@ -80,38 +80,201 @@ end
 
 
 %% Load data
-sql = ['select tstamp/1.0 as tstamp,* from data where tstamp between ' num2str(t1) ' and ' num2str(t2) ' order by tstamp'];
-results = doSelect(RSK, sql);
-if isempty(results)
-    RSKwarning('No data found in that interval.')
-    return
+version = RSK.dbInfo.version;
+
+% Check which fields exist in the data table (do this once before the loop)
+if str2double(version(1)) >= 3
+    dataColumns = doSelect(RSK, 'PRAGMA table_info(data)');
+    hasId = any(strcmp({dataColumns.name}, 'id'));
+    hasDatasetId = any(strcmp({dataColumns.name}, 'datasetId'));
+    hasSampleIndex = any(strcmp({dataColumns.name}, 'sampleIndex'));
 end
 
+RSK.dataArrays = cell(RSK.scheduleNumber, 1);
+for i = 1:RSK.scheduleNumber
+    if str2double(version(1)) >= 3
+        % Build query dynamically based on available fields
+        % NOTE: arrangedataV300 expects tstamp to be at position 4 in the struct
+        % So we need to maintain the order: field1, field2, field3, tstamp, ...
+        selectFields = {};
+        
+        % Position 1: id or NULL
+        if hasId
+            selectFields{end+1} = 'id AS id';
+        else
+            selectFields{end+1} = 'NULL AS id';
+        end
+        
+        % Position 2: datasetId or NULL
+        if hasDatasetId
+            selectFields{end+1} = 'datasetId AS datasetId';
+        else
+            selectFields{end+1} = 'NULL AS datasetId';
+        end
+        
+        % Position 3: scheduleId (always present)
+        selectFields{end+1} = 'scheduleId AS scheduleId';
+        
+        % Position 4: tstamp (required by arrangedataV300)
+        selectFields{end+1} = 'timestamp/1.0 AS tstamp';
+        
+        % Position 5: sampleIndex or NULL
+        if hasSampleIndex
+            selectFields{end+1} = 'sampleIndex AS sampleIndex';
+        else
+            selectFields{end+1} = 'NULL AS sampleIndex';
+        end
+        
+        % Get channel column names dynamically
+        channelColumns = {};
+        for col = 1:length(dataColumns)
+            colName = dataColumns(col).name;
+            % Only include channel columns (channel01, channel02, etc.)
+            if ~isempty(regexp(colName, '^channel\d+$', 'once'))
+                channelColumns{end+1} = colName;
+            end
+        end
+        
+        % Add channel columns to select fields
+        selectFields = [selectFields, channelColumns];
+        
+        dataquery = ['SELECT ' strjoin(selectFields, ', ') ' ' ...
+                    'FROM data ' ...
+                    'WHERE timestamp BETWEEN ' num2str(t1) ' AND ' num2str(t2) ' ' ...
+                    'AND scheduleId = ' num2str(i) ' ' ...
+                    'ORDER BY timestamp'];
+    else
+        dataquery = ['select tstamp/1.0 as tstamp,* from data where tstamp between ' num2str(t1) ' and ' num2str(t2) ' order by tstamp'];
+    end
 
-results = removeunuseddatacolumns(results);
-results = arrangedata(results);
+    results = doSelect(RSK, dataquery);
+    if isempty(results)
+        RSKwarning('No data found in that interval for schedule %d.', i)
+        continue
+    end
 
-t=results.tstamp';
-results.tstamp = rsktime2datenum(t);
+    if str2double(version(1)) < 3
+        results = removeunuseddatacolumns(results);
+        results = arrangedata(results);
+    else
+        % For version 3+, extract fields directly from the query result before arranging
+        % This avoids position-based extraction which is fragile
+        
+        % Extract metadata fields directly from the results structure
+        numSamples = length(results);
+        
+        % Extract id field (or generate if NULL)
+        if isfield(results, 'id') && ~all(isnan([results.id]))
+            id_temp = [results.id]';
+        else
+            id_temp = (1:numSamples)';
+        end
+        
+        % Extract datasetId field (or query from schedule if NULL)
+        if isfield(results, 'datasetId') && ~all(isnan([results.datasetId]))
+            datasetId_temp = [results.datasetId]';
+        else
+            % Query the dataset table to find the datasetId for this schedule
+            datasetQuery = ['SELECT id FROM dataset WHERE id IN ' ...
+                           '(SELECT datasetId FROM schedule WHERE id = ' num2str(i) ')'];
+            datasetResult = doSelect(RSK, datasetQuery);
+            if ~isempty(datasetResult) && isfield(datasetResult, 'id')
+                datasetId_temp = ones(numSamples, 1) * datasetResult.id;
+            else
+                datasetId_temp = ones(numSamples, 1);
+            end
+        end
+        
+        % Extract scheduleId field
+        scheduleId_temp = [results.scheduleId]';
+        
+        % Extract tstamp field
+        tstamp_temp = [results.tstamp]';
+        
+        % Extract sampleIndex field (or generate if NULL)
+        if isfield(results, 'sampleIndex') && ~all(isnan([results.sampleIndex]))
+            sampleIndex_temp = [results.sampleIndex]';
+        else
+            sampleIndex_temp = (1:numSamples)';
+        end
+        
+        % Extract channel data - get all fields that match channel pattern
+        resultFields = fieldnames(results);
+        channelFields = resultFields(~cellfun(@isempty, regexp(resultFields, '^channel\d+$')));
+        
+        % Build channel data matrix
+        values_temp = zeros(numSamples, length(channelFields));
+        for ch = 1:length(channelFields)
+            % Extract channel data - need to handle potential NaN/NULL values
+            channelDataCell = {results.(channelFields{ch})};
+            
+            % Convert cell array to numeric, handling empty cells
+            channelData = nan(numSamples, 1);
+            for rowIdx = 1:numSamples
+                if ~isempty(channelDataCell{rowIdx})
+                    channelData(rowIdx) = channelDataCell{rowIdx};
+                end
+            end
+            
+            values_temp(:, ch) = channelData;
+        end
+        
+        % Populate results structure with extracted data
+        results = struct();
+        results.tstamp = tstamp_temp;
+        results.values = values_temp;
+        results.id = id_temp;
+        results.datasetId = datasetId_temp;
+        results.scheduleId = scheduleId_temp;
+        results.sampleIndex = sampleIndex_temp;
+    end
 
-isCoda = isfield(RSK,'instruments') && isfield(RSK.instruments,'model') && strcmpi(RSK.instruments.model,'RBRcoda');
-isBPR = isfield(RSK,'instruments') && isfield(RSK.instruments,'model') && strncmpi(RSK.instruments.model,'RBRquartz',9);
-if ~strcmpi(RSK.dbInfo(end).type, 'EPdesktop') && ~isCoda && ~isBPR && isfield(RSK,'instrumentChannels')     
-    instrumentChannels = RSK.instrumentChannels;
-    if isfield(instrumentChannels,'channelStatus')
-        ind = logical(bitget([instrumentChannels.channelStatus],3));
-        instrumentChannels(ind) = [];
-        isHidden = logical(bitget([instrumentChannels.channelStatus],1));          
-        if ~RSK.toolSettings.readHiddenChannels
-            results.values = results.values(:,~isHidden);
+    if str2double(version(1)) >= 3
+        % Data already extracted above, no need for additional processing
+    else % manually set scheduleId and datasetId for old schema
+        results.datasetId = ones(size(results.values, 1), 1);
+        results.scheduleId = ones(size(results.values, 1), 1);
+    end
+
+    t=results.tstamp';
+    results.tstamp = rsktime2datenum(t);
+
+    isCoda = isfield(RSK,'instruments') && isfield(RSK.instruments,'model') && strcmpi(RSK.instruments.model,'RBRcoda');
+    isBPR = isfield(RSK,'instruments') && isfield(RSK.instruments,'model') && strncmpi(RSK.instruments.model,'RBRquartz',9);
+    if ~strcmpi(RSK.dbInfo(end).type, 'EPdesktop') && ~isCoda && ~isBPR
+        % Use unfiltered instrumentChannels to properly map data columns
+        % RSK.instrumentChannels has already been filtered by removenonmarinechannels
+        if isfield(RSK,'instrumentChannels_unfiltered')
+            instrumentChannels = RSK.instrumentChannels_unfiltered;
+        elseif isfield(RSK,'instrumentChannels')
+            instrumentChannels = RSK.instrumentChannels;
+        else
+            instrumentChannels = [];
+        end
+        
+        if ~isempty(instrumentChannels) && isfield(instrumentChannels,'channelStatus')
+            % Filter out derived channels (bit 3)
+            ind = logical(bitget([instrumentChannels.channelStatus],3));
+            instrumentChannels(ind) = [];
+            
+            % Check for hidden channels (bit 1)
+            isHidden = logical(bitget([instrumentChannels.channelStatus],1));          
+            if ~RSK.toolSettings.readHiddenChannels
+                results.values = results.values(:,~isHidden);
+            end
         end
     end
+
+    % Store all schedules in cell array
+    RSK.dataArrays{i} = results;
+
 end
 
-%% Put data into data field of RSK structure.
-RSK.data = results;
+    % Option D: set RSK.data as user-facing snapshot of first schedule.
+    % All internal code reads/writes via RSK.dataArrays{scheduleId} only.
+    RSK.data = RSK.dataArrays{1};
 
-%% Calculate Salinity  
+%% Calculate Salinity
 % NOTE : We no longer automatically derive salinity when you read data from
 % database. Use RSKderivesalinity(RSK) to calculate salinity.
 

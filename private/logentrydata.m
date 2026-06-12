@@ -23,7 +23,7 @@ function logdata = logentrydata(RSK, profile, direction)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-20
+% Last revision: 2020-01-03
 
 if size(RSK.data, 2) == 1
     logdata = 'the data';

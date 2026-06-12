@@ -61,6 +61,16 @@ function RSK2ODV(RSK, varargin)
 %
 %                 comment - Extra comments to attach to the end of the
 %                 header.
+% 
+%                 schedules - which schedule(s) this function should
+%                 export. Default is 'all', which exports all schedules
+%                 with each schedule in a separate ODV. Can be 'all',
+%                 'default', a label string,
+%                 or cell array of label strings. Here
+%                 'default' is the reserved generic default selector, not
+%                 a literal label: it resolves to the schedule with the
+%                 most non-NaN Conductivity samples, then Temperature,
+%                 then schedule 1.
 %
 % Outputs:
 %
@@ -76,8 +86,7 @@ function RSK2ODV(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-05-11
-
+% Last revision: 2026-06-01
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
@@ -86,6 +95,7 @@ addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], @ischar);
 addParameter(p, 'outputdir', pwd);
 addParameter(p, 'comment', [], @ischar);
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || isnumeric(x) || iscell(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -94,27 +104,30 @@ profile = p.Results.profile;
 direction = p.Results.direction;
 outputdir = p.Results.outputdir;
 comment = p.Results.comment;
+schedules = p.Results.schedules;
+
+schedule_list = getscheduleslist(RSK,schedules);
 
 
 if exist(outputdir, 'dir') ~= 7
-    RSKerror('Input directory does not exist.')
+    RSKerror('Output directory does not exist.')
 end
 
 checkDataField(RSK)
 
 % Check if the structure comes from RSKreaddata or RSKreadprofiles?
-isProfile = isfield(RSK.data,'direction');
+isProfile = isfield(RSK.dataArrays{1},'direction');
 
 if ~isProfile && (~isempty(profile) || ~isempty(direction))
-    RSKerror('RSK structure is not organized into profiles. Use RSKreadprofiles or RSKtimeseries2profiles.');
+    RSKerror('RSK structure is not organised into profiles. Use RSKreadprofiles or RSKtimeseries2profiles.');
 end
 
-if isempty(direction); 
-    direction = 'both'; 
+if isempty(direction);
+    direction = 'both';
 end;
 
 if ~strcmp('both', direction) && isProfile && ...
-    (all(strcmp('up',{RSK.data.direction})) && ~strcmp(direction,'up') || all(strcmp('down',{RSK.data.direction})) && ~strcmp(direction,'down'))
+    (all(strcmp('up',{RSK.dataArrays{1}.direction})) && ~strcmp(direction,'up') || all(strcmp('down',{RSK.dataArrays{1}.direction})) && ~strcmp(direction,'down'))
     RSKerror('Requested cast direction or profile does not exist in RSK structure, use RSKreadprofiles.')
 end
 
@@ -149,163 +162,175 @@ RBR.endtime = datestr(RSK.epochs.endTime, 'dd/mm/yyyy HH:MM:SS PM');
 % Check if Sea_Pressure exists in output data, if yes, get the index
 hasSP = any(strcmpi('Sea_Pressure', RBR.channelnames));
 
-% Set up data tables and output accordingly. When the structure comes from
-% RSKreaddata, one txt file is saved, when it comes from RSKreadprofiles,
-% multiple txt files are saved.
-[~,inputfilename,~] = fileparts(RSK.toolSettings.filename);
-filename = ([inputfilename '.txt']); 
-nchannels = length(channels);
-fmt_time = 'yyyy-mm-ddTHH:MM:ss.FFF';
-channel_name_unit = strcat(RBR.channelnames, {'['}, RBR.channelunits, {']'});
+for i = 1:numel(schedule_list)
+    scheduleId = schedule_list(i);
+    data = RSK.dataArrays{scheduleId};
 
-if hasSP
-   colSPname = find(strncmpi('Sea_Pressure', channel_name_unit, length('Sea_Pressure')));
-   channelIdx = colSPname(1);
-   nameSP = channel_name_unit(channelIdx);
-   tempname = channel_name_unit;
-   tempname(channelIdx) = [];
-   channel_name_unit = [nameSP; tempname];
-end
-log = RSK.log(:,2);
-
-% Check if cast direction includes both upcast and downcast?
-directions = 1;
-if isfield(RSK,'profiles') && isfield(RSK.profiles,'order') && length(RSK.profiles.order) ~= 1 && strcmp(direction,'both')
-    directions = 2;
-end
-
-% Determine output data format
-tempstr = ['%s\t%s\t%s\t%s\t%.2f\t%.2f\t%.1f\t',repmat(('%.4f\t'), 1, nchannels)];
-if isProfile, 
-    fmt_data = [tempstr, '%s\n'];
-else
-    fmt_data = [tempstr, '\n'];
-end
-
-% Determin which profile(s) for output
-if isProfile,
-    select_cast = getdataindex(RSK, profile, direction);
-else
-    select_cast = 1;
-end
-
-for castidx = select_cast(1:directions:end); 
-    
-    for d = 1 : directions
-        
-        directionidx = castidx - 1 + d;
-        
-        RBR(directionidx).sampletimes = cellstr(datestr(RSK.data(directionidx).tstamp, fmt_time));
-        N = length(RBR(directionidx).sampletimes);       
-
-        if isfield(RSK.data,'cruise') && ~isempty(RSK.data(directionidx).cruise)
-            temp = RSK.data(castidx).cruise;
-            RBR(directionidx).cruise = repmat(num2str(temp{1}), N,1);
-        else
-            RBR(directionidx).cruise = repmat('C1', N,1);
-        end       
-        if isfield(RSK.data,'station') && ~isempty(RSK.data(directionidx).station)
-            temp = RSK.data(castidx).station;
-            RBR(directionidx).station = repmat(num2str(temp{1}), N,1);
-        else
-            RBR(directionidx).station = repmat('S1', N,1);
-        end 
-        RBR(directionidx).type = repmat('C', N,1);  
-        if isfield(RSK.data,'latitude') && ~isnan(RSK.data(directionidx).latitude)
-            RBR(directionidx).latitude = (RSK.data(directionidx).latitude)*ones(N,1);
-        else
-            RBR(directionidx).latitude = zeros(N,1);
-        end
-        if isfield(RSK.data,'longitude') && ~isnan(RSK.data(directionidx).longitude)
-            RBR(directionidx).longitude = (RSK.data(directionidx).longitude)*ones(N,1);
-        else
-            RBR(directionidx).longitude = zeros(N,1);
-        end  
-        if isfield(RSK.data,'depth') && ~isnan(RSK.data(directionidx).depth)
-            RBR(directionidx).bottomdepth = (RSK.data(directionidx).depth)*ones(N,1);
-        else
-            RBR(directionidx).bottomdepth = zeros(N,1);
-        end  
-
-        RBR(directionidx).data = RSK.data(directionidx).values(:,chanCol);
-
-        if hasSP, % Put sea pressure as the first column of the data
-            dataSP = RBR(directionidx).data(:,channelIdx);
-            tempdata = RBR(directionidx).data;
-            tempdata(:,channelIdx) = [];
-            RBR(directionidx).data = [dataSP, tempdata];
-        end
-            data2fill{d} = [cellstr(RBR(directionidx).cruise), cellstr(RBR(directionidx).station),...
-            cellstr(RBR(directionidx).type), RBR(directionidx).sampletimes, num2cell(RBR(directionidx).longitude), ...
-            num2cell(RBR(directionidx).latitude), num2cell(RBR(directionidx).bottomdepth), num2cell(RBR(directionidx).data)];  
-        
-        if isProfile
-            RBR(directionidx).castdirection = repmat(RSK.data(directionidx).direction(1), length(RBR(directionidx).sampletimes),1);
-            data2fill{d} = [data2fill{d}, cellstr(RBR(directionidx).castdirection)];
-        end
-    end
-    
-    % File name added with 'profile#' when rsk has profiles
-    if isProfile
-        filename = ([inputfilename, '_profile' num2str(RSK.data(castidx).profilenumber, '%04d') '.txt']); 
-    end
-
-    fid = fopen([outputdir filesep filename],'w');
-    
-    % Output header information
-    fprintf(fid,'%s\n','//<Creator>RBR</Creator>');
-    fprintf(fid,'%s\n',['//<CreateTime>' datestr(now) '</CreateTime>']); 	
-    fprintf(fid,'%s\n','//<Software>RSKtools</Software>');
-    fprintf(fid,'%s\n','//<Source></Source>');
-    fprintf(fid,'%s\n','//<SourceLast-Modified></SourceLast-Modified>');
-    fprintf(fid,'%s\n','//<Version>ODV Spreadsheet V4.0</Version>');
-    fprintf(fid,'%s\n','//<DataField>Ocean</DataField>');
-    if isProfile;
-        fprintf(fid,'%s\n','//<DataType>Profile</DataType>');
+    % Set up data tables and output accordingly. When the structure comes from
+    % RSKreaddata, one txt file is saved, when it comes from RSKreadprofiles,
+    % multiple txt files are saved.
+    [~,inputfilename,~] = fileparts(RSK.toolSettings.filename);
+    if RSK.scheduleNumber >1
+        filename = ([inputfilename '_schedule' num2str(scheduleId) '.txt']); 
     else
-        fprintf(fid,'%s\n','//<DataType>TimeSeries</DataType>');
+        filename = ([inputfilename '.txt']); 
     end
+    nchannels = length(channels);
+    fmt_time = 'yyyy-mm-ddTHH:MM:ss.FFF';
+    channel_name_unit = strcat(RBR.channelnames, {'['}, RBR.channelunits, {']'});
+
+    if hasSP
+    colSPname = find(strncmpi('Sea_Pressure', channel_name_unit, length('Sea_Pressure')));
+    channelIdx = colSPname(1);
+    nameSP = channel_name_unit(channelIdx);
+    tempname = channel_name_unit;
+    tempname(channelIdx) = [];
+    channel_name_unit = [nameSP; tempname];
+    end
+    log = RSK.log(:,2);
+
+    % Check if cast direction includes both upcast and downcast?
+    directions = 1;
+    if isfield(RSK,'profiles') && isfield(RSK.profiles,'order') && length(RSK.profiles.order) ~= 1 && strcmp(direction,'both')
+        directions = 2;
+    end
+
+    % Determine output data format
+    tempstr = ['%s\t%s\t%s\t%s\t%.2f\t%.2f\t%.1f\t',repmat(('%.4f\t'), 1, nchannels)];
+    if isProfile, 
+        fmt_data = [tempstr, '%s\n'];
+    else
+        fmt_data = [tempstr, '\n'];
+    end
+
+    % Determine which profile(s) for output
     if isProfile,
-       fprintf(fid,'%s\n','//<DataVariable>label="Cast_direction" value_type="TEXT" is_primary_variable="F" comment="d-downcast u-upcast"</DataVariable>');
-    end
-    fprintf(fid,'%s\n','//<MissingDataValues>NaN</MissingDataValues>');
-    fprintf(fid,'%s\n',['// Model=' RBR.model]);
-    fprintf(fid,'%s\n',['// Firmware=' RBR.firmware]);
-    fprintf(fid,'%s\n',['// Serial=' RBR.serial]);   
-    fprintf(fid,'%s\n','//Processing history:');
-    for l = 1:length(log), fprintf(fid,'%s\n',['//' log{l}]); end
-    if isfield(RSK.data,'comment');
-        temp = RSK.data(castidx).comment;
-        fprintf(fid,'%s\n',['//Comment: ' num2str(temp{1})]);
-        if ~isempty(comment), 
-            fprintf(fid,'%s\n',['//' comment]); 
-        end
+        select_cast = getdataindex(RSK, profile, direction,'scheduleId', scheduleId);
     else
-        if ~isempty(comment), 
-            fprintf(fid,'%s\n',['//Comment: ' comment]); 
+        select_cast = 1;
+    end
+
+    for castidx = select_cast(1:directions:end); 
+        
+        for d = 1 : directions
+            
+            directionidx = castidx - 1 + d;
+            
+            RBR(directionidx).sampletimes = cellstr(datestr(data(directionidx).tstamp, fmt_time));
+            N = length(RBR(directionidx).sampletimes);       
+
+            if isfield(data,'cruise') && ~isempty(data(directionidx).cruise)
+                temp = data(directionidx).cruise;
+                RBR(directionidx).cruise = repmat(num2str(temp{1}), N,1);
+            else
+                RBR(directionidx).cruise = repmat('C1', N,1);
+            end       
+            if isfield(data,'station') && ~isempty(data(directionidx).station)
+                temp = data(directionidx).station;
+                RBR(directionidx).station = repmat(num2str(temp{1}), N,1);
+            else
+                RBR(directionidx).station = repmat('S1', N,1);
+            end 
+            RBR(directionidx).type = repmat('C', N,1);  
+            if isfield(data,'latitude') && ~isnan(data(directionidx).latitude)
+                RBR(directionidx).latitude = (data(directionidx).latitude)*ones(N,1);
+            else
+                RBR(directionidx).latitude = zeros(N,1);
+            end
+            if isfield(data,'longitude') && ~isnan(data(directionidx).longitude)
+                RBR(directionidx).longitude = (data(directionidx).longitude)*ones(N,1);
+            else
+                RBR(directionidx).longitude = zeros(N,1);
+            end  
+            if isfield(data,'depth') && ~isnan(data(directionidx).depth)
+                RBR(directionidx).bottomdepth = (data(directionidx).depth)*ones(N,1);
+            else
+                RBR(directionidx).bottomdepth = zeros(N,1);
+            end  
+
+            RBR(directionidx).data = data(directionidx).values(:,chanCol);
+
+            if hasSP, % Put sea pressure as the first column of the data
+                dataSP = RBR(directionidx).data(:,channelIdx);
+                tempdata = RBR(directionidx).data;
+                tempdata(:,channelIdx) = [];
+                RBR(directionidx).data = [dataSP, tempdata];
+            end
+                data2fill{d} = [cellstr(RBR(directionidx).cruise), cellstr(RBR(directionidx).station),...
+                cellstr(RBR(directionidx).type), RBR(directionidx).sampletimes, num2cell(RBR(directionidx).longitude), ...
+                num2cell(RBR(directionidx).latitude), num2cell(RBR(directionidx).bottomdepth), num2cell(RBR(directionidx).data)];  
+            
+            if isProfile
+                RBR(directionidx).castdirection = repmat(data(directionidx).direction(1), length(RBR(directionidx).sampletimes),1);
+                data2fill{d} = [data2fill{d}, cellstr(RBR(directionidx).castdirection)];
+            end
         end
+        
+        % File name added with 'profile#' when rsk has profiles
+        if isProfile           
+            if RSK.scheduleNumber >1
+                filename = ([inputfilename '_schedule' num2str(scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.txt']); 
+            else
+                filename = ([inputfilename, '_profile' num2str(data(castidx).profilenumber, '%04d') '.txt']); 
+            end
+        end
+
+        fid = fopen([outputdir filesep filename],'w');
+        
+        % Output header information
+        fprintf(fid,'%s\n','//<Creator>RBR</Creator>');
+        fprintf(fid,'%s\n',['//<CreateTime>' datestr(now) '</CreateTime>']); 	
+        fprintf(fid,'%s\n','//<Software>RSKtools</Software>');
+        fprintf(fid,'%s\n','//<Source></Source>');
+        fprintf(fid,'%s\n','//<SourceLast-Modified></SourceLast-Modified>');
+        fprintf(fid,'%s\n','//<Version>ODV Spreadsheet V4.0</Version>');
+        fprintf(fid,'%s\n','//<DataField>Ocean</DataField>');
+        if isProfile;
+            fprintf(fid,'%s\n','//<DataType>Profile</DataType>');
+        else
+            fprintf(fid,'%s\n','//<DataType>TimeSeries</DataType>');
+        end
+        if isProfile,
+        fprintf(fid,'%s\n','//<DataVariable>label="Cast_direction" value_type="TEXT" is_primary_variable="F" comment="d-downcast u-upcast"</DataVariable>');
+        end
+        fprintf(fid,'%s\n','//<MissingDataValues>NaN</MissingDataValues>');
+        fprintf(fid,'%s\n',['// Model=' RBR.model]);
+        fprintf(fid,'%s\n',['// Firmware=' RBR.firmware]);
+        fprintf(fid,'%s\n',['// Serial=' RBR.serial]);   
+        fprintf(fid,'%s\n','//Processing history:');
+        for l = 1:length(log), fprintf(fid,'%s\n',['//' log{l}]); end
+        if isfield(data,'comment');
+            temp = data(castidx).comment;
+            fprintf(fid,'%s\n',['//Comment: ' num2str(temp{1})]);
+            if ~isempty(comment), 
+                fprintf(fid,'%s\n',['//' comment]); 
+            end
+        else
+            if ~isempty(comment), 
+                fprintf(fid,'%s\n',['//Comment: ' comment]); 
+            end
+        end
+        fprintf(fid,'\n');    
+        
+        % Output variable names
+        output_name = [{'Cruise'}, {'Station'}, {'Type'}, {fmt_time}, {'Longitude[degrees_east]'}, ...
+            {'Latitude [degrees_north]'}, {'Bot. Depth [m]'}, channel_name_unit{:}];
+        if isProfile
+            output_name = [output_name, 'Cast_direction'];
+        end    
+        fprintf(fid, repmat(('%s\t'), 1, length(output_name)), output_name{:});
+        fprintf(fid, '\n');
+        
+        % Output data 
+        for d = 1 : directions
+            outdata = data2fill{d}';
+            fprintf(fid, fmt_data, outdata{:});
+        end
+
+        fclose(fid);
+
+        fprintf('Wrote: %s/%s\n', outputdir, filename);
+
     end
-    fprintf(fid,'\n');    
-    
-    % Output variable names
-    output_name = [{'Cruise'}, {'Station'}, {'Type'}, {fmt_time}, {'Longitude[degrees_east]'}, ...
-        {'Latitude [degrees_north]'}, {'Bot. Depth [m]'}, channel_name_unit{:}];
-    if isProfile
-        output_name = [output_name, 'Cast_direction'];
-    end    
-    fprintf(fid, repmat(('%s\t'), 1, length(output_name)), output_name{:});
-    fprintf(fid, '\n');
-    
-    % Output data 
-    for d = 1 : directions
-        outdata = data2fill{d}';
-        fprintf(fid, fmt_data, outdata{:});
-    end
-
-    fclose(fid);
-
-    fprintf('Wrote: %s/%s\n', outputdir, filename);
-
-end
 
 end

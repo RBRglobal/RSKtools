@@ -21,7 +21,7 @@ function data = arrangedata(results_struct)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-21
+% Last revision: 2020-01-03
 
 s = struct2cell(results_struct);
 data.tstamp = [s{1,:}]';

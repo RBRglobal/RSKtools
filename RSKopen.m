@@ -20,7 +20,7 @@ function RSK = RSKopen(fname, varargin)
 % Please note that the hidden-channel data is accessible only when it is
 % available in the RSK table. For the RSK with the type of EPdesktop, hidden-
 % channel data is not stored in RSK file, thus, not readable even with
-% readHiddenChannels = True.
+% readHiddenChannels = true.
 %
 % Inputs:
 %    [Required] - fname - Filename of the RSK database.
@@ -39,7 +39,7 @@ function RSK = RSKopen(fname, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-07-30
+% Last revision: 2025-04-10
 
 
 rsksettings = RSKsettings;
@@ -69,5 +69,14 @@ RSK = readannotations(RSK);
 
 logentry = [fname ' opened using RSKtools v' rsksettings.RSKtoolsVersion '.'];
 RSK = RSKappendtolog(RSK, logentry);
+
+if ~readHiddenChannels && isfield(RSK,'instrumentChannels') && ~isempty(RSK.instrumentChannels)
+    instrumentChannels = RSK.instrumentChannels;
+    % Check if channelStatus exists and is not empty
+    if isfield(instrumentChannels, 'channelStatus') && ~isempty([instrumentChannels.channelStatus])
+        isHidden = logical(bitget([instrumentChannels.channelStatus], 1)); 
+        RSK.channels = RSK.channels(~isHidden);
+    end
+end
 
 end

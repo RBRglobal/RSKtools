@@ -15,7 +15,7 @@ function chanNames = cellchannelnames(RSK, channel)
 %
 %    channel - Channel names or 'all'.
 %
-% Output:
+% Outputs:
 %    chanNames - Cell containing the channels' longName.
 %
 % See also: RSKplotprofiles, RSKplotdata, RSKsmooth.
@@ -23,7 +23,7 @@ function chanNames = cellchannelnames(RSK, channel)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-21
+% Last revision: 2026-03-30
 
 if strcmpi(channel, 'all')
     chanNames = {RSK.channels.longName};

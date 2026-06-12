@@ -4,30 +4,47 @@ function [RSK] = RSKderivesoundspeed(RSK, varargin)
 %
 % Syntax:  [RSK] = RSKderivesoundspeed(RSK, [OPTIONS])
 %
-% This function computes the speed of sound using temprature, salinity and
-% pressure data. It provides three methods: UNESCO (Chen and Millero), 
+% This function computes the speed of sound using temperature, salinity and
+% pressure data. It provides three methods: UNESCO (Chen and Millero),
 % Del Grosso and Wilson, among which UNESCO is default.
-% 
+%
+% Dependencies: this function needs populated Salinity and Sea Pressure
+% channels. Salinity is never auto-derived, so an absent or entirely-NaN
+% Salinity channel raises an error (derive it first with
+% RSKderivesalinity). Sea pressure, if absent, is auto-derived via
+% RSKderiveseapressure with the default atmospheric pressure and a warning
+% is issued; if it exists but is entirely NaN, an error is raised instead.
+% On v3.x files, where derived columns are pre-created as all-NaN, derive
+% in order: RSKderiveseapressure -> RSKderivesalinity -> RSKderivesoundspeed.
+%
 % Special thanks to Andrew J. Moodie for initiating the idea of the
 % function.
-%    
-% Inputs: 
-%    [Required] - RSK - Structure containing the logger metadata and data. 
+%
+% Inputs:
+%    [Required] - RSK - Structure containing the logger metadata and data.
 %
 %    [Optional] - soundSpeedAlgorithm - UNESCO (default), DelGrosso or Wilson
+%
+%                 schedules - schedule(s) to derive for. Default is 'all'.
+%                 Can be 'all', 'default', a schedule label string,
+%                 or a cell array of label
+%                 strings. Here 'default' is the reserved
+%                 generic default selector, not a literal label: it
+%                 resolves to the schedule with the most non-NaN
+%                 Conductivity samples, then Temperature, then schedule 1.
 %
 % Outputs:
 %    RSK - Updated structure containing a new channel for speed of sound.
 %
 % References:
 %
-%    C-T. Chen and F.J. Millero, Speed of sound in seawater at high pressures (1977) 
+%    C-T. Chen and F.J. Millero, Speed of sound in seawater at high pressures (1977)
 %    J. Acoust. Soc. Am. 62(5) pp 1129-1135
-%    
-%    V.A. Del Grosso, New equation for the speed of sound in natural waters 
+%
+%    V.A. Del Grosso, New equation for the speed of sound in natural waters
 %    (with comparisons to other equations) (1974) J. Acoust. Soc. Am 56(4) pp 1084-1091
-% 
-%    W. D. Wilson, ?Equations for the computation of the speed of sound in sea water,? 
+%
+%    W. D. Wilson, "Equations for the computation of the speed of sound in sea water,"
 %    Naval Ordnance Report 6906, US Naval Ordnance Laboratory, White Oak, Maryland, 1962.
 %
 % See also: RSKderivesalinity.
@@ -35,8 +52,7 @@ function [RSK] = RSKderivesoundspeed(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-09
-
+% Last revision: 2026-06-01
 
 rsksettings = RSKsettings;
 
@@ -46,55 +62,67 @@ checkSoundSpeedAlgorithm = @(x) any(validatestring(x,validSoundSpeedAlgorithm));
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'soundSpeedAlgorithm', rsksettings.soundSpeedAlgorithm, checkSoundSpeedAlgorithm);
+addParameter(p, 'schedules', 'all', @(x) ischar(x) || iscell(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 soundSpeedAlgorithm = p.Results.soundSpeedAlgorithm;
+schedules = p.Results.schedules;
 
+schedule_list = getscheduleslist(RSK,schedules);
 
 checkDataField(RSK)
 
-[Tcol,Scol,SPcol] = getchannel_T_S_SP_index(RSK);
+requiresalinity(RSK);
+[RSK, SPcol] = getseapressure(RSK);
+Tcol = getchannelindex(RSK, 'Temperature');
+Scol = getchannelindex(RSK, 'Salinity');
 
 RSK = addchannelmetadata(RSK,'shortName', 'sos_00', 'longName','Speed of Sound','units', 'm/s', 'unitsPlainText','m/s');
 SScol = getchannelindex(RSK, 'Speed of Sound');
+channel_list = casttovector(Tcol,Scol,SPcol);
 
-castidx = getdataindex(RSK);
-for ndx = castidx
-    S = RSK.data(ndx).values(:,Scol);
-    T = RSK.data(ndx).values(:,Tcol);   
-    SP = RSK.data(ndx).values(:,SPcol);
-    
-    if strcmpi(soundSpeedAlgorithm,'UNESCO')    
-        SS = derive_SS_UNESCO(S,T,SP);   
-    elseif strcmpi(soundSpeedAlgorithm,'DelGrosso')
-        SS = derive_SS_DG(S,T,SP);
-    else
-        SS = derive_SS_WS(S,T,SP);
-    end
-    
-    RSK.data(ndx).values(:,SScol) = SS;
+% Fetch the required data for each schedule
+if RSK.scheduleNumber > 1
+    dataref = getrefdataset(RSK, channel_list);
+    data_list = filldataset(RSK, schedule_list, channel_list, dataref);
+else
+    data_list = {RSK.dataArrays{1}};
 end
 
-logentry = (['Speed of sound derived using ' soundSpeedAlgorithm ' method.']);
-RSK = RSKappendtolog(RSK, logentry);
+% Compute for each schedule
+for sindex = 1:numel(data_list)
+    data = data_list{sindex};
+    scheduleId = schedule_list(sindex);
+
+    castidx = getdataindex(RSK,'scheduleId',scheduleId);
+    for ndx = castidx
+        S = data(ndx).values(:,Scol);
+        T = data(ndx).values(:,Tcol);
+        SP = data(ndx).values(:,SPcol);
+
+        if strcmpi(soundSpeedAlgorithm,'UNESCO')
+            SS = derive_SS_UNESCO(S,T,SP);
+        elseif strcmpi(soundSpeedAlgorithm,'DelGrosso')
+            SS = derive_SS_DG(S,T,SP);
+        else
+            SS = derive_SS_WS(S,T,SP);
+        end
+
+        RSK.dataArrays{scheduleId}(ndx).values(:,SScol) = SS;
+    end
+
+    logentry = sprintf('Speed of sound for schedule %d derived using %s method.', scheduleId, soundSpeedAlgorithm);
+    RSK = RSKappendtolog(RSK, logentry);
+end
+
+RSK = appendnanchannel(RSK, schedule_list, SScol);
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 %% Nested functions
-function [Tcol,Scol,SPcol] = getchannel_T_S_SP_index(RSK)
-    Tcol = getchannelindex(RSK, 'Temperature');
-    try
-        Scol = getchannelindex(RSK, 'Salinity');
-    catch
-        RSKerror('RSKderivesoundspeed requires practical salinity. Use RSKderivesalinity...');
-    end
-    try
-        SPcol = getchannelindex(RSK, 'Sea Pressure');
-    catch
-        RSKerror('RSKderivesoundspeed requires sea pressure. Use RSKderiveseapressure...');
-    end
-end
-
-function SS = derive_SS_UNESCO(S,T,SP) 
+function SS = derive_SS_UNESCO(S,T,SP)
     a = [1.389, -1.262E-2, 7.166E-5, 2.008E-6, -3.21E-8;
          9.4742E-5, -1.2583E-5, -6.4928E-8, 1.0515E-8, -2.0142E-10;
          -3.9064E-7, 9.1061E-9, -1.6009E-10, 7.994E-12, 0.0;
@@ -174,7 +202,7 @@ function SS = derive_SS_WS(S,T,SP)
     ct = 4.5721 * T - 4.4532E-2 * T.^2 - 2.6045E-4 * T.^3 + 7.9851E-6 * T.^4;
     cs = (1.39799 - 1.69202E-3 * (S - 35.0)) .* (S - 35.0);
     cp = 1.63432 * SP - 1.06768E-3 * SP.^2 + 3.73403E-6 * SP.^3 - 3.6332E-8 * SP.^4;
-    
+
     cstp = -1.1244E-10 * T + 7.7711E-7 * T.^2 + 7.85344E-4 * SP - 1.3458E-5 * SP.^2 + 3.2203E-7 * SP .* T + 1.6101E-8 * T.^2 .* SP;
     cstp = cstp .* (S - 35.0);
     cstp = cstp + SP .* (-1.8974E-3 * T + 7.6287E-5 * T.^2 + 4.6176E-7 * T.^3) + ...

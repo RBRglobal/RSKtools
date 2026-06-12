@@ -43,6 +43,12 @@ function [RSK, spike] = RSKdespike(RSK, varargin)
 %                      data will be plotted to show users how the algorithm
 %                      works. Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
 % Outputs:
 %    RSK - Structure with de-spiked series.
 %
@@ -62,7 +68,7 @@ function [RSK, spike] = RSKdespike(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-17
+% Last revision: 2026-06-01
 
 
 validActions = {'replace', 'interp', 'nan'};
@@ -80,6 +86,7 @@ addParameter(p, 'threshold', 2, @isnumeric);
 addParameter(p, 'windowLength', 3, @isnumeric);
 addParameter(p, 'action', 'nan', checkAction);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -90,6 +97,10 @@ windowLength = p.Results.windowLength;
 threshold = p.Results.threshold;
 action = p.Results.action;
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
+
+data = RSK.dataArrays{scheduleId};
 
 
 checkDataField(RSK)
@@ -101,24 +112,25 @@ if isempty(channel)
 end
 
 channelCol = getchannelindex(RSK, channel);
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
 
 if visualize ~= 0; 
-    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); 
+    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId); 
 end
 
 k = 1;
 for ndx = castidx
-    in = RSK.data(ndx).values(:,channelCol);
-    intime = RSK.data(ndx).tstamp;
+    in = data(ndx).values(:,channelCol);
+    intime = data(ndx).tstamp;
     [out, index] = despike(in, intime, threshold, windowLength, action);
-    RSK.data(ndx).values(:,channelCol) = out;
-    spike(k).index = index;    
+    data(ndx).values(:,channelCol) = out;
+    spike(k).index = index;
+    RSK.dataArrays{scheduleId} = data;
     if visualize ~= 0      
         for d = diagndx;
             if ndx == d;
                 figure
-                doDiagPlot(RSK,raw,'index',index,'ndx',ndx,'channelidx',channelCol,'fn',mfilename); 
+                doDiagPlot(RSK,raw,'index',index,'ndx',ndx,'channelidx',channelCol,'fn',mfilename,'scheduleId',scheduleId); 
             end
         end
     end 
@@ -126,8 +138,8 @@ for ndx = castidx
 end
 
 logdata = logentrydata(RSK, profile, direction);
-logentry = sprintf(['%s de-spiked using a %1.0f sample window and %1.0f sigma threshold on %s. '...
-           'Spikes were treated with %s.'], channel, windowLength, threshold, logdata, action);
+logentry = sprintf(['Schedule %d %s de-spiked using a %1.0f sample window and %1.0f sigma threshold on %s. '...
+           'Spikes were treated with %s.'],scheduleId, channel, windowLength, threshold, logdata, action);
 RSK = RSKappendtolog(RSK, logentry);
 
     %% Nested Functions
@@ -153,5 +165,8 @@ RSK = RSKappendtolog(RSK, logentry);
             y(I) = interp1(t(good), x(good), t(I)) ;
         end
     end
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

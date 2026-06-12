@@ -1,26 +1,28 @@
 function RSK = readchannels(RSK)
 
-%READCHANNELS - Populate the channels table.
+%READCHANNELS - Populate the channels table (pre-3.0.0 schema).
 %
 % Syntax:  [RSK] = READCHANNELS(RSK)
 %
 % If available, uses the instrumentChannels table to read the channels with
-% matching channelID. Otherwise, directly reads the metadata from the
-% channels table. Only returns non-marine channels, unless it is a
-% EPdesktop file, and enumerates duplicate channel names.
+% matching channelID, ordered by channelOrder. The channelOrder field is
+% stored on each channel for use by RSK2RSKFULL when mapping channels to
+% data table columns. When instrumentChannels is not available, falls back
+% to reading directly from the channels table with channelID as the order.
+% Removes non-marine channels (unless EPdesktop) and enumerates duplicates.
 %
 % Inputs:
 %    RSK - Structure opened using RSKopen.m.
 %
 % Outputs:
-%    RSK - Structure containing channels.
+%    RSK - Structure containing channels with channelOrder field.
 %
 % See also: readstandardtables, RSKopen.
 %
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2021-09-22
+% Last revision: 2026-04-09
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
@@ -38,16 +40,18 @@ if any(strcmpi({tables.name}, 'instrumentChannels'))
                             'c.longName as longName,'...
                             'c.units as units, '...
                             'c.unitsPlainText as unitsPlainText,'...
-                            'c.channelID as channelID '...
-                            'FROM instrumentChannels ic '... 
+                            'c.channelID as channelID,'...
+                            'ic.channelOrder as channelOrder '...
+                            'FROM instrumentChannels ic '...
                             'JOIN channels c ON ic.channelID = c.channelID '...
                             'ORDER by ic.channelOrder']);
     else
         RSK.channels = doSelect(RSK, ['SELECT c.shortName as shortName,'...
                             'c.longName as longName,'...
                             'c.units as units, '...
-                            'c.channelID as channelID '...
-                            'FROM instrumentChannels ic '... 
+                            'c.channelID as channelID,'...
+                            'ic.channelOrder as channelOrder '...
+                            'FROM instrumentChannels ic '...
                             'JOIN channels c ON ic.channelID = c.channelID '...
                             'ORDER by ic.channelOrder']);
     end
@@ -58,9 +62,9 @@ if (~isfield(RSK,'channels')||isempty(RSK.channels))
     % check if unitsPlainText exists in channels
     columns = doSelect(RSK, 'PRAGMA table_info(channels)');
     if any(strcmp({columns.name},'unitsPlainText'))
-        RSK.channels = doSelect(RSK,'SELECT shortName, longName, units, unitsPlainText, channelID FROM channels ORDER by channels.channelID');
+        RSK.channels = doSelect(RSK,'SELECT shortName, longName, units, unitsPlainText, channelID, channelID as channelOrder FROM channels ORDER by channels.channelID');
     else
-        RSK.channels = doSelect(RSK,'SELECT shortName, longName, units, channelID FROM channels ORDER by channels.channelID'); 
+        RSK.channels = doSelect(RSK,'SELECT shortName, longName, units, channelID, channelID as channelOrder FROM channels ORDER by channels.channelID');
     end
 end
 

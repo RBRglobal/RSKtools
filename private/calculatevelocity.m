@@ -23,7 +23,7 @@ function velocity = calculatevelocity(depth, time)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-07-04
+% Last revision: 2020-01-03
 
 secondsperday = 86400;
 deltaD = diff(depth);

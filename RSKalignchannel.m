@@ -5,7 +5,7 @@ function RSK = RSKalignchannel(RSK, varargin)
 % Syntax:  [RSK] = RSKalignchannel(RSK,'channel','channelName','lag',lag,[OPTIONS])
 % 
 % Applies a sample lag to a specified channel. Typically used for
-% conductivity to minimize salinity spiking from C/T mismatches when
+% conductivity to minimise salinity spiking from C/T mismatches when
 % the sensors are moving through strong gradients.
 %
 % Inputs: 
@@ -47,6 +47,13 @@ function RSK = RSKalignchannel(RSK, varargin)
 %                        will be plotted to show users how the algorithm 
 %                        works. Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
+%
 % Outputs:
 %    RSK - Structure with aligned channel values.
 %
@@ -70,7 +77,7 @@ function RSK = RSKalignchannel(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-18
+% Last revision: 2026-06-01
 
 
 validShiftfill = {'zeroorderhold', 'union', 'nan', 'mirror'};
@@ -91,6 +98,7 @@ addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'shiftfill', 'zeroorderhold', checkShiftfill);
 addParameter(p, 'lagunits', 'samples', checklagunits);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -101,7 +109,12 @@ direction = lower(p.Results.direction);
 shiftfill = lower(p.Results.shiftfill);
 lagunits = lower(p.Results.lagunits);
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
 
+RSK = sortdataid(RSK);
+
+data = RSK.dataArrays{scheduleId};
 
 if isempty(channel)
     RSKwarning('Please specify which channel to align.')
@@ -115,30 +128,30 @@ end
 
 checkDataField(RSK)
 
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
 lags = checklag(lag, castidx, lagunits);
 channelCol = getchannelindex(RSK, channel);
 
 if visualize ~= 0; 
-    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); 
+    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId); 
 end
 
 counter = 0;
 for ndx =  castidx
     counter = counter + 1;       
-    channelData = RSK.data(ndx).values(:, channelCol);
+    channelData = data(ndx).values(:, channelCol);
     
     if strcmpi(lagunits, 'seconds')
         timelag = lags(counter);
         
-        profile_time_length = RSK.data(ndx).tstamp(end,1) - RSK.data(ndx).tstamp(1,1);
+        profile_time_length = data(ndx).tstamp(end,1) - data(ndx).tstamp(1,1);
         if timelag/86400 > profile_time_length;
             RSKwarning('Time lag must be smaller than profile time length.')
             return
         end
         
-        shifttime = RSK.data(ndx).tstamp+timelag/86400;
-        shiftchan = interp1(shifttime, channelData, RSK.data(ndx).tstamp);
+        shifttime = data(ndx).tstamp+timelag/86400;
+        shiftchan = interp1(shifttime, channelData, data(ndx).tstamp);
         if lags(counter) > 0
             samplelag = find(~isnan(shiftchan), 1, 'first') - 1; 
             shiftchan = [shiftchan(samplelag+1:end); shiftchan(1:samplelag)];
@@ -158,32 +171,48 @@ for ndx =  castidx
     
     if strcmpi(shiftfill, 'union')
         if lags(counter) > 0 
-            RSK.data(ndx).values = RSK.data(ndx).values(samplelag+1:end,:);
-            RSK.data(ndx).tstamp = RSK.data(ndx).tstamp(samplelag+1:end);
+            data(ndx).values = data(ndx).values(samplelag+1:end,:);
+            data(ndx).tstamp = data(ndx).tstamp(samplelag+1:end);
+            data(ndx).id = data(ndx).id(samplelag+1:end);
+            data(ndx).scheduleId = data(ndx).scheduleId(samplelag+1:end);
+            data(ndx).sampleIndex = data(ndx).sampleIndex(samplelag+1:end);
+            data(ndx).datasetId = data(ndx).datasetId(samplelag+1:end);
         elseif lags(counter) < 0 
-            RSK.data(ndx).values = RSK.data(ndx).values(1:end+samplelag,:);
-            RSK.data(ndx).tstamp = RSK.data(ndx).tstamp(1:end+samplelag);
+            data(ndx).values = data(ndx).values(1:end+samplelag,:);
+            data(ndx).tstamp = data(ndx).tstamp(1:end+samplelag);
+            data(ndx).id = data(ndx).id(1:end+samplelag,:);
+            data(ndx).scheduleId = data(ndx).scheduleId(1:end+samplelag,:);
+            data(ndx).sampleIndex = data(ndx).sampleIndex(1:end+samplelag,:);
+            data(ndx).datasetId = data(ndx).datasetId(1:end+samplelag,:);
         end
     end
-    RSK.data(ndx).values(:, channelCol) = channelShifted;
+    data(ndx).values(:, channelCol) = channelShifted;
 end
 
-if visualize ~= 0      
-    for d = diagndx;
-        figure
-        doDiagPlot(RSK,raw,'ndx',d,'channelidx',channelCol,'fn',mfilename); 
+RSK.dataArrays{scheduleId} = data;
+
+if visualize ~= 0
+    if strcmpi(shiftfill, 'union')
+        RSKwarning('Skipping visualisation for union shiftfill due to data points removal')  
+    else
+        for d = diagndx;
+            figure
+            doDiagPlot(RSK,raw,'ndx',d,'channelidx',channelCol,'fn',mfilename, 'scheduleId',scheduleId); 
+        end
     end
 end 
+
+RSK = sortdataid(RSK);
 
 %% Log entry
 if length(lag) == 1
     logdata = logentrydata(RSK, profile, direction);
-    logentry = [channel ' aligned using a ' num2str(lags(1)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata '.'];
+    logentry = ['Schedule' num2str(scheduleId) ' ' channel ' aligned using a ' num2str(lags(1)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata '.'];
     RSK = RSKappendtolog(RSK, logentry);
 else
     for ndx = 1:length(castidx)
         logdata = logentrydata(RSK, ndx, direction);
-        logentry = [channel ' aligned using a ' num2str(lags(ndx)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata '.'];
+        logentry = ['Schedule' num2str(scheduleId) ' ' channel ' aligned using a ' num2str(lags(ndx)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata '.'];
         RSK = RSKappendtolog(RSK, logentry);
     end
 end
@@ -192,7 +221,7 @@ end
 
 %% Nested function
     function lags = checklag(lag, castidx, lagunits)
-    % Checks if the lag values are intergers and either: one for all
+    % Checks if the lag values are integers and either: one for all
     % profiles or one for each profiles. 
 
         if ~isequal(fix(lag),lag) && strcmpi(lagunits, 'samples')
@@ -208,5 +237,8 @@ end
             lags = lag;
         end
     end
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

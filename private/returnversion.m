@@ -10,8 +10,8 @@ function [v, vsnMajor, vsnMinor, vsnPatch] = returnversion(RSK)
 % Inputs:
 %    RSK - Structure containing the logger metadata returned by RSKopen.
 %
-% Output:
-%    v - The lastest version of the RSK file.
+% Outputs:
+%    v - The latest version of the RSK file.
 %
 %    vsnMajor - The latest version number of category major.
 %
@@ -22,7 +22,7 @@ function [v, vsnMajor, vsnMinor, vsnPatch] = returnversion(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-09-17
+% Last revision: 2026-05-26
 
 v = RSK.dbInfo(end).version;
 vsn = textscan(v,'%s','delimiter','.');
@@ -60,7 +60,7 @@ end
     % Author: RBR Ltd. Ottawa ON, Canada
     % email: support@rbr-global.com
     % Website: www.rbr-global.com
-    % Last revision: 2017-06-23
+    % Last revision: 2026-05-26
     
     vsnMajorlast = 1;
     vsnMinorlast = 13;

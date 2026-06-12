@@ -1,8 +1,8 @@
 function varargout = getchannelindex(RSK, channel)
 
-% GETCHANNELINDEX - Return index of channels.
+% getchannelindex - Return index of channels.
 %
-% Syntax:  [channelIdx1,channelIdx2,...] = GETCHANNELINDEX(RSK, channel)
+% Syntax:  [channelIdx1,channelIdx2,...] = getchannelindex(RSK, channel)
 % 
 % Finds the channel index in the RSK of the channel longNames given. If the
 % channel(s) is not in the RSK, it returns an error.
@@ -22,7 +22,7 @@ function varargout = getchannelindex(RSK, channel)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-04-04
+% Last revision: 2026-03-30
 
 if ~iscell(channel)
     channel = {channel};    

@@ -1,12 +1,12 @@
 function RSK = RSKtimeseries2profiles(RSK, varargin)
 
 % RSKtimeseries2profiles - Detect profiles in existing time series data in
-% RSK structure (RSK.data) and organize it into profiles.
+% RSK structure (RSK.data) and organise it into profiles.
 %
 % Syntax:  [RSK] = RSKtimeseries2profiles(RSK, [OPTIONS])
 % 
 % Call RSKfindprofiles to detect up and down casts using the same algorithm
-% that logger/Ruskin uses. Reorganize the time series data based on the
+% that logger/Ruskin uses. Reorganise the time series data based on the
 % redetected profile information. Must be used for time series data only.
 %
 % Note: By contrast, RSKreadprofiles directly read profile data from the
@@ -24,14 +24,24 @@ function RSK = RSKtimeseries2profiles(RSK, varargin)
 %                       very shallow profiles.  
 %
 %                 conductivityThreshold - Threshold value that indicates
-%                       whether the sensor is out of water. Default is 
+%                       whether the sensor is out of water. Default is
 %                       0.05 mS/cm.  In very fresh water it may help to
-%                       reduce this value.    
+%                       reduce this value.
+%
+%                 schedule - schedule to use for profile detection.
+%                       Default is 'default', which is passed through to
+%                       RSKfindprofiles. Here 'default' is a reserved
+%                       selector, not a literal label: it resolves to the
+%                       schedule with the most non-NaN Pressure samples,
+%                       then Sea Pressure, then the generic default
+%                       schedule (most Conductivity, then Temperature,
+%                       then schedule 1). Can also be a schedule name
+%                       (char).
 % Outputs:
 %    RSK - RSK structure containing individual casts as each element in the
 %          data field.
 %
-% Examples:
+% Example:
 %    rsk = RSKopen('profiles.rsk');
 %    rsk = RSKreaddata(rsk);
 %    rsk = RSKtimeseries2profiles(rsk,'pressureThreshold',5);
@@ -41,7 +51,7 @@ function RSK = RSKtimeseries2profiles(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-10-30
+% Last revision: 2026-06-01
 
 
 rsksettings = RSKsettings;
@@ -50,19 +60,21 @@ p = inputParser;
 addRequired(p, 'RSK', @isstruct);
 addParameter(p, 'pressureThreshold', rsksettings.pressureThreshold, @isnumeric);
 addParameter(p, 'conductivityThreshold', rsksettings.conductivityThreshold, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
 pressureThreshold = p.Results.pressureThreshold;
 conductivityThreshold = p.Results.conductivityThreshold;
+schedule = p.Results.schedule;
 
 
 checkDataField(RSK)
-if length(RSK.data) ~= 1 || isfield(RSK.data,'direction') || isfield(RSK.data,'profilenumber')
+if length(RSK.dataArrays{1}) ~= 1 || isfield(RSK.dataArrays{1},'direction') || isfield(RSK.dataArrays{1},'profilenumber')
     RSKerror('RSK structure already has profiles.')
 end
 
-[RSK,hasProfile] = RSKfindprofiles(RSK,'pressureThreshold',pressureThreshold,'conductivityThreshold',conductivityThreshold);
+[RSK,hasProfile] = RSKfindprofiles(RSK,'pressureThreshold',pressureThreshold,'conductivityThreshold',conductivityThreshold,'schedule',schedule);
 
 if ~hasProfile
     return
@@ -114,22 +126,39 @@ if hasDescription,
     data(length(castidx)).description = []; 
 end
 
-k = 1;
-for ndx = castidx    
-    ind_start = (find(RSK.data.tstamp == alltstart(ndx)));
-    ind_end = (find(RSK.data.tstamp == alltend(ndx)));
-    
-    data(k).tstamp = RSK.data.tstamp(ind_start:ind_end);
-    data(k).values = RSK.data.values(ind_start:ind_end,:);
-    data(k).direction = dir2fill{k};
-    data(k).profilenumber = pronum2fill(k);
-    if hasDescription, 
-        data(k).description = description2fill(k); 
-    end    
-    k = k + 1;  
+for scheduleId = 1:RSK.scheduleNumber
+    temp = RSK.dataArrays{scheduleId};
+
+    k = 1;
+    for ndx = castidx    
+        [~, ind_start] = min(abs(temp.tstamp - alltstart(ndx)));
+        while temp.tstamp(ind_start) < alltstart(ndx) && ind_start < length(temp.tstamp)
+            ind_start = ind_start + 1;
+        end
+        
+        [~, ind_end] = min(abs(temp.tstamp - alltend(ndx)));
+        while temp.tstamp(ind_end) > alltend(ndx) && ind_end > 1
+            ind_end = ind_end - 1;
+        end
+      
+        data(k).tstamp = temp.tstamp(ind_start:ind_end);
+        data(k).values = temp.values(ind_start:ind_end,:);
+        data(k).direction = dir2fill{k};
+        data(k).profilenumber = pronum2fill(k);
+        if hasDescription, 
+            data(k).description = description2fill(k); 
+        end    
+        k = k + 1;  
+    end
+
+    data(cellfun(@isempty,{data.tstamp})) = [];
+    RSK.dataArrays{scheduleId} = data;
+
 end
 
-data(cellfun(@isempty,{data.tstamp})) = [];
-RSK.data = data;
+% Option D: sync RSK.data snapshot at function exit
+RSK.data = RSK.dataArrays{1};
+
+RSK = sortdataid(RSK);
 
 end

@@ -16,7 +16,7 @@ function RSK = CSV2RSK(fname,varargin)
 %                 DDmode - indicate if the data is from DD (directional
 %                 dependent) mode, default is false
 %
-% Output:
+% Outputs:
 %    RSK - RSK structure containing data from the csv file
 %
 % Note: The header of the csv file must follow exactly the format below to
@@ -36,7 +36,7 @@ function RSK = CSV2RSK(fname,varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-03-30
+% Last revision: 2026-06-02
 
 
 p = inputParser;
@@ -85,27 +85,35 @@ if DDmode
     timeDiff(timeDiff < fastPeriod + 5 & timeDiff > fastPeriod - 5) = NaN;
     slowPeriod = round(mode(timeDiff));
     
-    slowIdx = find(~isnan(timeDiff));
-    slowIdx2 = find(diff(slowIdx) > 1);
-    p = RSK.data.values(:,getchannelindex(RSK,'pressure'));
-    if p(slowIdx2(end-1)+1) > p(slowIdx2(end))
-        direction = 'Descending';
-    else
-        direction = 'Ascending';
-    end
-    
     if isnan(slowPeriod)
         RSKwarning('The data is not in DD mode, please turn DDmode off.')
-    else   
+    else
+        slowIdx = find(~isnan(timeDiff));
+        slowIdx2 = find(diff(slowIdx) > 1);
+        p = RSK.data.values(:,getchannelindex(RSK,'pressure'));
+        if numel(slowIdx2) >= 2
+            isDescending = p(slowIdx2(end-1)+1) > p(slowIdx2(end));
+        else
+            % Fewer than two slow-sampling boundaries: the per-segment
+            % heuristic can't run (slowIdx2(end-1) would index out of range),
+            % so fall back to the overall first-to-last pressure trend.
+            isDescending = p(1) > p(end);
+        end
+        if isDescending
+            direction = 'Descending';
+        else
+            direction = 'Ascending';
+        end
+
         if isfield(RSK.schedules,'samplingPeriod')
-            RSK.schedules = rmfield(RSK.schedules,'samplingPeriod'); 
+            RSK.schedules = rmfield(RSK.schedules,'samplingPeriod');
         end
         RSK.schedules.mode = 'ddsampling';
         RSK.directional.directionalID = 1;
-        RSK.directional.scheduleID = 1;        
+        RSK.directional.scheduleID = 1;
         RSK.directional.fastPeriod = fastPeriod;
-        RSK.directional.slowPeriod = slowPeriod;       
-        RSK.directional.direction = direction;       
+        RSK.directional.slowPeriod = slowPeriod;
+        RSK.directional.direction = direction;
     end
 end
 

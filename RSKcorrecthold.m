@@ -5,7 +5,7 @@ function [RSK, holdpts] = RSKcorrecthold(RSK, varargin)
 %
 % Syntax:  [RSK, holdpts] = RSKcorrecthold(RSK, [OPTIONS])
 % 
-% The analog-to-digital (A2D) converter on RBR instruments must
+% The analogue-to-digital (A2D) converter on RBR instruments must
 % recalibrate periodically.  In the time it takes for the calibration
 % to finish, one or more samples are missed.  The onboard firmware
 % fills the missed sample with the same data measured during the
@@ -45,12 +45,19 @@ function [RSK, holdpts] = RSKcorrecthold(RSK, varargin)
 %                      data will be plotted to show users how the algorithm
 %                      works. Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
 % Outputs:
 %    RSK - Structure with zero-order hold corrected values.
 %
-%    holdpts - Structure containing the index of the corrected hold points; 
-%              if more than one channel has hold points, hold is a structure
-%              with a field for each channel.  
+%    holdpts - Struct array indexed by cast containing the indices of the
+%              corrected hold points.  Each element has a single field,
+%              .index, which is a cell array indexed by channel column;
+%              .index{c} holds the indices corrected for channel column c.
 %
 % Example: 
 %    [rsk, holdpts] = RSKcorrecthold(rsk)
@@ -62,7 +69,7 @@ function [RSK, holdpts] = RSKcorrecthold(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2018-06-06
+% Last revision: 2026-06-01
 
 
 validActions = {'interp', 'nan'};
@@ -78,6 +85,7 @@ addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'action', 'nan', checkAction);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -86,7 +94,10 @@ profile = p.Results.profile;
 direction = lower(p.Results.direction);
 action = lower(p.Results.action);
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
 
+data = RSK.dataArrays{scheduleId};
 
 checkDataField(RSK)
 
@@ -95,24 +106,25 @@ channels = cellchannelnames(RSK, channel);
 for chan = channels
     chanCol = [chanCol getchannelindex(RSK, chan{1})];
 end
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
 
-if visualize ~= 0; [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); end
+if visualize ~= 0;     [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId);  end
 
 %loop through channels
 for c = chanCol 
     k = 1;
     for ndx = castidx
-        in = RSK.data(ndx).values(:,c);
-        intime = RSK.data(ndx).tstamp; 
+        in = data(ndx).values(:,c);
+        intime = data(ndx).tstamp; 
         [out, index] = correcthold(in, intime, action);  
-        RSK.data(ndx).values(:,c) = out;
-        holdpts(k).index{c} = index;       
+        data(ndx).values(:,c) = out;
+        holdpts(k).index{c} = index; 
+        RSK.dataArrays{scheduleId} = data;
         if all(visualize ~= 0) && c == chanCol(1);    
             for d = diagndx;
                 if ndx == d;
                     figure
-                    doDiagPlot(RSK,raw,'index',index,'ndx',ndx,'channelidx',chanCol(1),'fn',mfilename); 
+                    doDiagPlot(RSK,raw,'index',index,'ndx',ndx,'channelidx',chanCol(1),'fn',mfilename, 'scheduleId',scheduleId); 
                 end
             end
         end        
@@ -120,7 +132,7 @@ for c = chanCol
     end     
 end
 
-logentry = sprintf(['Zero-order hold corrected for ' repmat('%s ', 1, length(channels)) 'channel.' ' Hold points were treated with %s.'], channels{:}, action);
+logentry = sprintf(['Schedule %s Zero-order hold corrected for ' repmat('%s ', 1, length(channels)) 'channel.' ' Hold points were treated with %s.'],num2str(scheduleId), channels{:}, action);
 RSK = RSKappendtolog(RSK, logentry);
 
     %% Nested Functions
@@ -140,7 +152,10 @@ RSK = RSKappendtolog(RSK, logentry);
               case 'nan'
                 y(I) = NaN;
             end
-        end  
+        end
     end
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

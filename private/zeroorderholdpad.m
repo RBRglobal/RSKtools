@@ -26,7 +26,7 @@ function out = zeroorderholdpad(in, padsize)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-21
+% Last revision: 2020-01-20
 
 if isrow(in)
     pre = repmat(in(1), [1,padsize]);

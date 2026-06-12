@@ -13,11 +13,11 @@ function [RBR] = RSKreadwavetxt(file)
 % Matlab structure comparable to what would have been obtained using
 % the Ruskin Matlab export. 
 % 
-% Inputs: 
-%    file - Filename of the text export archive directory to be read. Note
-%           that Ruskin exports a zip file of the folder containing the
-%           metadata and all the data tables, with each data type (data,
-%           burst, events, wave, etc) stored as separately named csv files.
+% Inputs:
+%    [Required] - file - Filename of the text export archive directory to be read. Note
+%                 that Ruskin exports a zip file of the folder containing the
+%                 metadata and all the data tables, with each data type (data,
+%                 burst, events, wave, etc) stored as separately named csv files.
 %
 % Outputs:
 %    RBR - Structure containing the data.
@@ -29,7 +29,7 @@ function [RBR] = RSKreadwavetxt(file)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2016-05-17
+% Last revision: 2026-03-30
 
 %metadatafile = [file filesep file '_metadata.txt'];
 datafile = [file filesep file '_data.txt'];

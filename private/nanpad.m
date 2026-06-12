@@ -28,7 +28,7 @@ function out = nanpad(in, padsize)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-20
+% Last revision: 2020-01-20
 
 
 if isrow(in)

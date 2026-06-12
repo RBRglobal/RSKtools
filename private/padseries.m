@@ -20,7 +20,7 @@ function inpadded = padseries(in, padsize, edgepad)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2017-06-20
+% Last revision: 2026-05-26
 
 switch edgepad
     case 'mirror'
@@ -30,7 +30,7 @@ switch edgepad
     case 'zeroorderhold'
         inpadded = zeroorderholdpad(in, padsize);
     otherwise
-        RSKerror('edgepad argument is not recognized. Must be `mirror`, `nan` or `zeroorderhold`');
+        RSKerror('edgepad argument is not recognised. Must be `mirror`, `nan` or `zeroorderhold`');
 end
 
 end

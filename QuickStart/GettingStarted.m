@@ -1,15 +1,15 @@
 %% Getting Started with RSKtools
-% RSKtools v3.6.0;
+% RSKtools v3.7.0;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2024-01-04
+% 2025-04-15
 
 %% Introduction 
 % |RSKtools| is RBR's open source Matlab toolbox for reading,
 % visualizing, and post-processing RBR logger data. It provides
 % high-speed access to large RSK data files. Users may plot data as a
 % time series or as depth profiles using tailored plotting
-% utilities. Time-depth heat maps can be plotted easily to visualize
+% utilities. Time-depth heat maps can be plotted easily to visualise
 % transects or moored profiler data. A full suite of data
 % post-processing functions, such as functions to match sensor time
 % constants and bin average, are available to enhance data
@@ -83,10 +83,10 @@ RSKprintchannels(rsk);
 %
 % Users may wish to read the data as a series of profiles instead of a
 % time series.  The function |RSKreadprofiles| reads CTD data, and
-% organizes it as a collection of profiles according to the profile
+% organises it as a collection of profiles according to the profile
 % event timestamps.  For example, to read the upcast and downcast of
-% profiles 6 to 8 from the RSK file, run:
-rsk = RSKreadprofiles(rsk, 'profile', 6:8, 'direction', 'both');
+% the first 3 profiles from the RSK file, run:
+rsk = RSKreadprofiles(rsk, 'profile', 1:3, 'direction', 'both');
 
 %%
 % After reading the profiles, they can be plotted very easily with
@@ -144,7 +144,7 @@ rsk = RSKderivesalinity(rsk);
 
 %% Plotting
 % RSKtools contains a number of convenient plotting utilities.  If the
-% data was organized as profiles, then it can be easily plotted with
+% data was organised as profiles, then it can be easily plotted with
 % |RSKplotprofiles|.  For example, to plot the upcasts of
 % temperature, salinity, and chlorophyll, from this example, run:
 [l_hdls,ax_hdls] = RSKplotprofiles(rsk, 'channel', {'temperature','salinity','chlorophyll'},'direction', 'up');
@@ -181,6 +181,74 @@ time        = rsk.data(profind).tstamp;
 seapressure = rsk.data(profind).values(:,prescol);
 temperature = rsk.data(profind).values(:,tempcol);
 o2          = rsk.data(profind).values(:,o2col);
+
+%% Work with a multi-schedule RSK file
+% With Gen3.5 and Gen4 loggers, RBR instruments can have sensors working 
+% at different sampling rate at the same time. Their data are thus stored 
+% in different schedules with the introduction of 3.0.0 schema RSK.  
+% RSKtools are updated to handle these changes as well. Here we provide 
+% some examples that can help you navigate through some differences you 
+% may encounter when working with a multi-schedule RSK file.
+
+
+%% Open and read data
+% Instead of reading all data from all schedules into rsk.data,
+% data from each schedule is read into rsk.dataArrays{1}, rsk.dataArrays{2},
+% rsk.dataArrays{3},... (rsk.data is a convenience copy of rsk.dataArrays{1})
+
+rskm = RSKopen('../sample_multi_schedule.rsk');
+rskm = RSKreaddata(rskm);
+rskm = RSKfindprofiles(rskm);
+rskm = RSKreadprofiles(rskm);
+
+%% Plot data time series
+% To plot data in multiple schedules, you can still use RSKplotdata. 
+% To control what schedules and channels to plot, you can change the channels input argument,
+% just like below:
+
+RSKplotdata(rskm,'channel',{'Conductivity','Dissolved O2'},'schedules',{'s.CTD','s.ODO'})
+
+% In this case, we are plotting Conductivity from the CTD schedule and Dissolved O2 from the ODO schedule.
+
+%% Derive Functions
+% When a quantity is derived, RSKtools will by default derive the 
+% quantity for all schedules using the measurements available across all schedules. 
+% This means that, for example, even if a schedule doesn't have 
+% temperature measurements, the salinity can still be derived for 
+% timestamps in that schedule, as RSKtools will try to use the last 
+% available temperature measurement across all schedules closest to that timestamp.
+
+rskm = RSKderiveseapressure(rskm); % derive sea pressure for all schedules
+
+rskm = RSKderivesalinity(rskm,'schedules','all'); % derive salinity for all schedules
+
+rskm = RSKderivedepth(rskm,'schedules','s.ODO'); % derive depth for just the ODO schedule
+
+%% Post-processing functions
+% Unlike derive functions, post-processing functions are usually very schedule-specific. 
+% Their default behaviour thus is to only work on one schedule at a time. 
+% If no |'schedule'| is specified, they will by default work on the first schedule. For example:
+
+rskm = RSKcorrectTM(rskm,'alpha',0.04,'beta',0.1); % Apply thermal mass correction for the default schedule
+
+% To try another post-processing function, binaverage, for just the ODO schedule, run:
+rskm = RSKbinaverage(rskm,'binBy','sea pressure','binSize',10,'schedule','s.ODO');
+
+% Whenever a post-processing function with this logic is called, there will be a warning message in the command window to remind you of this behaviour
+% and to make sure you are working with the correct schedule. 
+
+%% Export to CSV or RSK
+% To export a multi-schedule RSK to CSV, we can still use RSK2CSV, like below:
+
+% RSK2CSV(rskm,'outputdir','./output','suffix','processed');
+
+% To export as a RSK file, we can no longer use RSK2RSK,
+% as EPdesktop RSK doesn't support multiple schedules.
+% Thus we need to use RSK2RSKFULL instead, which supports
+% RSK files with the full (3.0.0+) schema:
+
+% RSK2RSKFULL(rskm, '../sample_multi_schedule.rsk','outputdir','./output','suffix','processed');
+
 
 
 %% Other Resources

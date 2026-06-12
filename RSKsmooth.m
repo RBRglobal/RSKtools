@@ -9,14 +9,15 @@ function RSK = RSKsmooth(RSK, varargin)
 % the centre of the filtering window to avoid phase distortion.  Edge
 % effects are handled by mirroring the original time series.
 %
-% Inputs: 
+% Inputs:
 %    [Required] - RSK - Structure containing the logger data.
 %
-%                 channel - Longname of channel to filter. Can be a 
-%                       single channel, or a cell array for multiple 
-%                       channels.
-%               
-%    [Optional] - filter - The weighting function, 'boxcar' or 'triangle'.
+%    [Optional] - channel - Longname of channel to filter. Can be a
+%                       single channel, or a cell array for multiple
+%                       channels. Defaults to empty; if omitted, the
+%                       function warns and returns without filtering.
+%
+%                 filter - The weighting function, 'boxcar' or 'triangle'.
 %                       Use 'median' to compute the running median. 
 %                       Defaults to 'boxcar.'
 %
@@ -34,6 +35,12 @@ function RSK = RSKsmooth(RSK, varargin)
 %                       be plotted to show users how the algorithm works.
 %                       Default is 0.
 %
+%                 schedule - Schedule to work on. Can be a schedule name
+%                       (string) or
+%                       'default'. Here 'default' is the reserved generic
+%                       default selector, not a literal label: it resolves
+%                       to the schedule with the most non-NaN Conductivity
+%                       samples, then Temperature, then schedule 1.
 % Outputs:
 %    RSK - Structure with filtered values.
 %
@@ -45,7 +52,7 @@ function RSK = RSKsmooth(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-12-03
+% Last revision: 2026-06-01
 
 
 validFilterNames = {'median', 'boxcar', 'triangle'};
@@ -62,6 +69,7 @@ addParameter(p, 'profile', [], @isnumeric);
 addParameter(p, 'direction', [], checkDirection);
 addParameter(p, 'windowLength', 3, @isnumeric);
 addParameter(p, 'visualize', 0, @isnumeric);
+addParameter(p, 'schedule', 'default', @(x) ischar(x) || isnumeric(x));
 parse(p, RSK, varargin{:})
 
 RSK = p.Results.RSK;
@@ -71,7 +79,10 @@ profile = p.Results.profile;
 direction = lower(p.Results.direction);
 windowLength = p.Results.windowLength;
 visualize = p.Results.visualize;
+schedule = p.Results.schedule;
+scheduleId = resolveschedule(RSK, schedule);
 
+data = RSK.dataArrays{scheduleId};
 
 checkDataField(RSK)
 if isempty(channel)
@@ -84,15 +95,15 @@ channels = cellchannelnames(RSK, channel);
 for chan = channels
     chanCol = [chanCol getchannelindex(RSK, chan)];
 end
-castidx = getdataindex(RSK, profile, direction);
+castidx = getdataindex(RSK, profile, direction,'scheduleId',scheduleId);
 
 if visualize ~= 0; 
-    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx); 
+    [raw, diagndx] = checkDiagPlot(RSK, visualize, direction, castidx,scheduleId); 
 end
 
 for c = chanCol
     for ndx = castidx
-        in = RSK.data(ndx).values(:,c);
+        in = data(ndx).values(:,c);
         switch filter
             case 'boxcar'
                 out = runavg(in, windowLength);
@@ -101,18 +112,23 @@ for c = chanCol
             case 'triangle'
                 out = runtriang(in, windowLength);
         end      
-        RSK.data(ndx).values(:,c) = out;       
+        data(ndx).values(:,c) = out;       
     end
     logdata = logentrydata(RSK, profile, direction);
-    logentry = sprintf('%s filtered using a %s filter with a %1.0f sample window on %s.', RSK.channels(c).longName, filter, windowLength, logdata);
+    logentry = sprintf('Schedule %d %s filtered using a %s filter with a %1.0f sample window on %s.',scheduleId, RSK.channels(c).longName, filter, windowLength, logdata);
     RSK = RSKappendtolog(RSK, logentry);
 end
+
+RSK.dataArrays{scheduleId} = data;
 
 if visualize ~= 0      
     for d = diagndx;
         figure
-        doDiagPlot(RSK,raw,'ndx',d,'channelidx',chanCol,'fn',mfilename); 
+        doDiagPlot(RSK,raw,'ndx',d,'channelidx',chanCol,'fn',mfilename,'scheduleId',scheduleId); 
     end
-end 
+end
+
+% Option D: sync RSK.data snapshot at public function exit
+RSK.data = RSK.dataArrays{1};
 
 end

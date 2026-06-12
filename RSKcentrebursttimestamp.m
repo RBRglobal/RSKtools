@@ -10,10 +10,10 @@ function RSK = RSKcentrebursttimestamp(RSK)
 % burst with time stamp set to be the first value of each burst period; 
 % the sample is the average of the values during the corresponding burst.
 % For users' convenience, this function modifies the time stamp from 
-% beginning of each burst to be the middle or it.
+% beginning of each burst to be the middle of it.
 % 
-% Inputs: 
-%    RSK - Structure containing the logger metadata and data.
+% Inputs:
+%    [Required] - RSK - Structure containing the logger metadata and data.
 %
 % Outputs:
 %    RSK - Structure containing the logger metadata, and data with 
@@ -27,7 +27,7 @@ function RSK = RSKcentrebursttimestamp(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2019-02-25
+% Last revision: 2026-03-31
 
 
 p = inputParser;
@@ -48,14 +48,41 @@ if ~isfield(RSK,'burstData')
     end
 end
 
-if isfield(RSK.schedules,'samplingCount')
-    dt = (RSK.schedules.samplingCount/2)*readsamplingperiod(RSK)/86400;
-    RSK.data.tstamp = RSK.data.tstamp + dt;
-elseif isfield(RSK.wave,'samplingCount')
-    dt = (RSK.wave.samplingCount/2)*readsamplingperiod(RSK)/86400;
-    RSK.data.tstamp = RSK.data.tstamp + dt;
-else
-    RSKwarning('samplingCount cannot be found');
-end
+    % Auto-detect BURST schedules
+    burstSchedules = [];
+    if isfield(RSK.schedules, 'mode')
+        for i = 1:length(RSK.schedules)
+            if strcmpi(RSK.schedules(i).mode, 'BURST')
+                burstSchedules = [burstSchedules, i];
+            end
+        end
+    end
+
+    % Fallback to schedule 1 for old schema files
+    if isempty(burstSchedules)
+        burstSchedules = 1;
+    end
+
+    for s = burstSchedules
+        dataset = RSK.dataArrays{s};
+
+        if isfield(RSK.schedules,'samplingCount')
+            dt = (RSK.schedules(s).samplingCount/2)*readsamplingperiod(RSK, s)/86400;
+        elseif isfield(RSK,'wave') && isfield(RSK.wave,'samplingCount')
+            dt = (RSK.wave.samplingCount/2)*readsamplingperiod(RSK, s)/86400;
+        else
+            RSKwarning('samplingCount cannot be found for schedule %d', s);
+            continue
+        end
+
+        for ndx = 1:length(dataset)
+            dataset(ndx).tstamp = dataset(ndx).tstamp + dt;
+        end
+
+        RSK.dataArrays{s} = dataset;
+    end
+
+    % Option D: sync at function exit
+    RSK.data = RSK.dataArrays{1};
 
 end
