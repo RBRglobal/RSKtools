@@ -71,7 +71,7 @@ end
         elseif isfield(RSK,'wave') && isfield(RSK.wave,'samplingCount')
             dt = (RSK.wave.samplingCount/2)*readsamplingperiod(RSK, s)/86400;
         else
-            RSKwarning('samplingCount cannot be found for schedule %d', s);
+            RSKwarning('samplingCount cannot be found%s', scheduletag(RSK, s));
             continue
         end
 

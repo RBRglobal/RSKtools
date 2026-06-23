@@ -192,7 +192,7 @@ else
     s2 = [num2str(range(2)) ' ' RSK.channels(channelCol).units];
 end
 
-logentry = ['Schedule' num2str(scheduleId) ' Data with ' reference ' between ' s1 ' and ' s2 ' trimmed by method "' action '" on ' channel ' channels of ' logdata '.'];
+logentry = ['Data with ' reference ' between ' s1 ' and ' s2 ' trimmed by method "' action '" on ' channel ' channels of ' logdata scheduletag(RSK, scheduleId) '.'];
 RSK = RSKappendtolog(RSK, logentry);
 
 % Option D: sync RSK.data snapshot at public function exit

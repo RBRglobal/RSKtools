@@ -138,8 +138,8 @@ for ndx = castidx
 end
 
 logdata = logentrydata(RSK, profile, direction);
-logentry = sprintf(['Schedule %d %s de-spiked using a %1.0f sample window and %1.0f sigma threshold on %s. '...
-           'Spikes were treated with %s.'],scheduleId, channel, windowLength, threshold, logdata, action);
+logentry = sprintf(['%s de-spiked using a %1.0f sample window and %1.0f sigma threshold on %s%s. '...
+           'Spikes were treated with %s.'], channel, windowLength, threshold, logdata, scheduletag(RSK, scheduleId), action);
 RSK = RSKappendtolog(RSK, logentry);
 
     %% Nested Functions

@@ -207,12 +207,12 @@ RSK = sortdataid(RSK);
 %% Log entry
 if length(lag) == 1
     logdata = logentrydata(RSK, profile, direction);
-    logentry = ['Schedule' num2str(scheduleId) ' ' channel ' aligned using a ' num2str(lags(1)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata '.'];
+    logentry = [channel ' aligned using a ' num2str(lags(1)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata scheduletag(RSK, scheduleId) '.'];
     RSK = RSKappendtolog(RSK, logentry);
 else
     for ndx = 1:length(castidx)
         logdata = logentrydata(RSK, ndx, direction);
-        logentry = ['Schedule' num2str(scheduleId) ' ' channel ' aligned using a ' num2str(lags(ndx)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata '.'];
+        logentry = [channel ' aligned using a ' num2str(lags(ndx)) ' ' lagunits ' lag and ' shiftfill ' shiftfill on ' logdata scheduletag(RSK, scheduleId) '.'];
         RSK = RSKappendtolog(RSK, logentry);
     end
 end

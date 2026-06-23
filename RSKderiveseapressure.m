@@ -103,9 +103,9 @@ for i = 1:numel(data_list)
     end
 
     if isscalar(patm_i)
-        logentry = sprintf('Sea pressure for schedule %d calculated using an atmospheric pressure of %.2f dbar.', scheduleId, patm_i);
+        logentry = sprintf('Sea pressure%s calculated using an atmospheric pressure of %.2f dbar.', scheduletag(RSK, scheduleId), patm_i);
     else
-        logentry = sprintf('Sea pressure for schedule %d calculated using a variable atmospheric pressure.', scheduleId);
+        logentry = sprintf('Sea pressure%s calculated using a variable atmospheric pressure.', scheduletag(RSK, scheduleId));
     end
     RSK = RSKappendtolog(RSK, logentry);
 

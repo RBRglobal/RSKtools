@@ -142,7 +142,7 @@ for i = 1:numel(data_list)
     RSK.dataArrays{scheduleId}.values(:,accZcol) = accZ;
     RSK.dataArrays{scheduleId}.values(:,accTcol) = (tempX + tempY + tempZ)/3;
 
-    logentry = sprintf('APT temperature and accelerations for schedule %d derived from period data.', scheduleId);
+    logentry = sprintf('APT temperature and accelerations%s derived from period data.', scheduletag(RSK, scheduleId));
     RSK = RSKappendtolog(RSK, logentry);
 end
 

@@ -54,7 +54,7 @@ function patm_list = resolvepatm(RSK, patm, schedule_list, data_list)
         end
         patm_list = cell(1, n);
         for i = 1:n
-            patm_list{i} = checkpatm(patm{i}, data_list{i}, schedule_list(i));
+            patm_list{i} = checkpatm(RSK, patm{i}, data_list{i}, schedule_list(i));
         end
         return
     end
@@ -66,7 +66,7 @@ function patm_list = resolvepatm(RSK, patm, schedule_list, data_list)
                       'selected. Provide one patm vector per schedule (cell ' ...
                       'array), or select a single schedule.'], n);
         end
-        patm_list = {checkpatm(patm, data_list{1}, schedule_list(1))};
+        patm_list = {checkpatm(RSK, patm, data_list{1}, schedule_list(1))};
         return
     end
 
@@ -74,21 +74,21 @@ function patm_list = resolvepatm(RSK, patm, schedule_list, data_list)
 end
 
 
-function pv = checkpatm(pv, data, scheduleId)
+function pv = checkpatm(RSK, pv, data, scheduleId)
 % Validate one schedule's patm; return it as a scalar or a column vector.
     if isscalar(pv)
         return
     end
     if ~isnumeric(pv) || ~isvector(pv)
-        RSKerror('patm for schedule %d must be a scalar or a numeric vector.', scheduleId);
+        RSKerror('patm%s must be a scalar or a numeric vector.', scheduletag(RSK, scheduleId));
     end
     if numel(data) ~= 1
-        RSKerror(['patm for schedule %d is a vector; use RSKreaddata to flatten ' ...
-                  'that schedule into a single time series first.'], scheduleId);
+        RSKerror(['patm%s is a vector; use RSKreaddata to flatten ' ...
+                  'that schedule into a single time series first.'], scheduletag(RSK, scheduleId));
     end
     if length(data.tstamp) ~= numel(pv)
-        RSKerror(['patm vector length (%d) does not match schedule %d data ' ...
-                  'length (%d).'], numel(pv), scheduleId, length(data.tstamp));
+        RSKerror(['patm vector length (%d) does not match the data ' ...
+                  'length (%d)%s.'], numel(pv), length(data.tstamp), scheduletag(RSK, scheduleId));
     end
     pv = pv(:);
 end

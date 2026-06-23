@@ -78,7 +78,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:,Vcol) = vel;
     end
 
-    logentry = sprintf('Profiling velocity for schedule %d calculated from depth filtered with a windowLength of %s samples.', scheduleId, num2str(windowLength));
+    logentry = sprintf('Profiling velocity%s calculated from depth filtered with a windowLength of %s samples.', scheduletag(RSK, scheduleId), num2str(windowLength));
     RSK = RSKappendtolog(RSK, logentry);
 end
 

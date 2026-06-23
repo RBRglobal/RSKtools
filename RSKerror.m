@@ -13,7 +13,7 @@ function RSKerror(errorMessage, varargin)
 %
 % or
 %
-%     RSKerror('Length mismatch in schedule %d, expected %d samples', sId, n)
+%     RSKerror('Length mismatch: expected %d samples, got %d', n, m)
 %
 % Inputs:
 %    [Required] - errorMessage - Plain text or sprintf format string.

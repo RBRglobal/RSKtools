@@ -103,7 +103,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:, Dcol) = depth;
     end
 
-    logentry = sprintf('Depth calculated for schedule %d using a latitude of %d degrees.', scheduleId, latitude);
+    logentry = sprintf('Depth calculated%s using a latitude of %d degrees.', scheduletag(RSK, scheduleId), latitude);
     RSK = RSKappendtolog(RSK, logentry);
 end
 

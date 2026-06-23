@@ -176,11 +176,19 @@ for k = 1:length(RSK.im.channel)
     ylabel(cb, RSK.channels(c).units)
     ylabel(sprintf('%s (%s)', RSK.channels(cref).longName, RSK.channels(cref).units));
     set(gca, 'YDir', 'reverse')
-    h = title(sprintf('%s | %s | %s - %s', ...
+    if isempty(RSK.im.scheduleLabel)
+        titlestr = sprintf('%s | %s - %s', ...
+                      RSK.channels(c).longName, ...
+                      datestr(RSK.im.x(1), 'mmm dd HH:MM'), ...
+                      datestr(RSK.im.x(end),'mmm dd HH:MM'));
+    else
+        titlestr = sprintf('%s | %s | %s - %s', ...
                       RSK.channels(c).longName, ...
                       RSK.im.scheduleLabel, ...
                       datestr(RSK.im.x(1), 'mmm dd HH:MM'), ...
-                      datestr(RSK.im.x(end),'mmm dd HH:MM')));
+                      datestr(RSK.im.x(end),'mmm dd HH:MM'));
+    end
+    h = title(titlestr);
     set(gcf, 'Renderer', 'painters')
     set(h, 'EdgeColor', 'none');
     datetick('x')
@@ -205,11 +213,15 @@ end
     end
 
     function label = getschedulelabel(RSK, scheduleId)
-        label = ['schedule ' num2str(scheduleId)];
-        if isfield(RSK, 'schedules') && numel(RSK.schedules) >= scheduleId && isfield(RSK.schedules(scheduleId), 'label')
-            if ~isempty(RSK.schedules(scheduleId).label)
-                label = RSK.schedules(scheduleId).label;
-            end
+        % The schedule label for the plot title, or '' when there is nothing
+        % meaningful to show (single-schedule file or a schedule without a
+        % label). The internal numeric schedule id is never used.
+        label = '';
+        if RSK.scheduleNumber > 1 && isfield(RSK, 'schedules') ...
+                && numel(RSK.schedules) >= scheduleId ...
+                && isfield(RSK.schedules(scheduleId), 'label') ...
+                && ~isempty(RSK.schedules(scheduleId).label)
+            label = RSK.schedules(scheduleId).label;
         end
     end
 

@@ -103,7 +103,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:, Scol) = salinity;
     end
 
-    logentry = sprintf('Practical Salinity for schedule %d derived using %s library.', scheduleId, seawaterLibrary);
+    logentry = sprintf('Practical Salinity%s derived using %s library.', scheduletag(RSK, scheduleId), seawaterLibrary);
     RSK = RSKappendtolog(RSK, logentry);
 end
 

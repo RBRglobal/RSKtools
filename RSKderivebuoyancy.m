@@ -128,7 +128,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:,STcol) = ST;
     end
 
-    logentry = sprintf('Buoyancy frequency squared and stability for schedule %d derived using %s library.', scheduleId, seawaterLibrary);
+    logentry = sprintf('Buoyancy frequency squared and stability%s derived using %s library.', scheduletag(RSK, scheduleId), seawaterLibrary);
     RSK = RSKappendtolog(RSK, logentry);
 end
 
