@@ -105,13 +105,13 @@ for i = 1:numel(data_list)
 
         if isvector(latitude) && length(latitude) > 1
             if  length(data.tstamp) ~= length(latitude)
-                RSKerror('Length of RSK data in schedule %d samples and input latitude do not match, please shape input latitude..',scheduleId)
+                RSKerror('Length of RSK data%s and input latitude do not match, please shape input latitude.', scheduletag(RSK, scheduleId, 'in'))
             end
         end
 
         if isvector(longitude) && length(longitude) > 1
             if  length(data.tstamp) ~= length(longitude)
-                RSKerror('Length of RSK data in schedule %d samples and input longitude do not match, please shape input longitude..',scheduleId)
+                RSKerror('Length of RSK data%s and input longitude do not match, please shape input longitude.', scheduletag(RSK, scheduleId, 'in'))
             end
         end
 
@@ -122,7 +122,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:,SAcol) = SA;
     end
 
-logentry = sprintf('Absolute salinity for schedule %d derived using TEOS-10 GSW toolbox.', scheduleId);
+logentry = sprintf('Absolute salinity%s derived using TEOS-10 GSW toolbox.', scheduletag(RSK, scheduleId));
 RSK = RSKappendtolog(RSK, logentry);
 
 end

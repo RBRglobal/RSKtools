@@ -132,8 +132,8 @@ end
 
 
 logdata = logentrydata(RSK, profile, direction);
-logentry = sprintf('Schedule %d %s tau-corrected using tau response time of %1.0f sec and tau smooth time of %1.0f sec on %s. '...
-                    ,scheduleId, channel, tauResponse, tauSmooth, logdata);
+logentry = sprintf('%s tau-corrected using tau response time of %1.0f sec and tau smooth time of %1.0f sec on %s%s. '...
+                    , channel, tauResponse, tauSmooth, logdata, scheduletag(RSK, scheduleId));
 RSK = RSKappendtolog(RSK, logentry);
 
 

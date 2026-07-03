@@ -34,7 +34,12 @@ function result = getrefdataset(RSK, channels, schedules, combined)
 
         % Ensure required fields exist
         if ~isfield(dataset, 'tstamp') || ~isfield(dataset, 'scheduleId') || ~isfield(dataset, 'values')
-            warning('Schedule %d missing required fields. Skipping.', idx);
+            if RSK.scheduleNumber > 1 && isfield(RSK.schedules, 'label') ...
+                    && ~isempty(RSK.schedules(idx).label)
+                warning('Schedule %s missing required fields. Skipping.', RSK.schedules(idx).label);
+            else
+                warning('A schedule is missing required fields. Skipping.');
+            end
             continue;
         end
 

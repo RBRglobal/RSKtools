@@ -74,7 +74,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:, SCcol) = c25*1000;  % convert unit from mS/cm to uS/cm
     end
 
-logentry = sprintf('Specific conductivity at 25 degrees Celsius for schedule %d is derived using temperature sensitivity coefficient of %s deg C-1.', scheduleId,num2str(alpha,4));
+logentry = sprintf('Specific conductivity at 25 degrees Celsius%s is derived using temperature sensitivity coefficient of %s deg C-1.', scheduletag(RSK, scheduleId), num2str(alpha,4));
 RSK = RSKappendtolog(RSK, logentry);
 
 end

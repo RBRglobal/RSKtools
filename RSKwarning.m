@@ -13,7 +13,7 @@ function RSKwarning(warningMessage, varargin)
 %
 % or
 %
-%     RSKwarning('Could not derive sea pressure for schedule %d', sId)
+%     RSKwarning('Could not derive sea pressure using the %s library', lib)
 %
 % Inputs:
 %    [Required] - warningMessage - Plain text or sprintf format string.

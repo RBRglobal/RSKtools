@@ -32,7 +32,7 @@ function id = resolvedefaultschedule(RSK)
         end
         if bestCount > 0
             id = bestId;
-            RSKwarning('Default schedule resolved to schedule %d (most Conductivity data).', id);
+            RSKwarning('Default schedule resolved%s (most Conductivity data).', scheduletag(RSK, id, 'to'));
             return
         end
     catch
@@ -59,7 +59,7 @@ function id = resolvedefaultschedule(RSK)
         end
         if bestCount > 0
             id = bestId;
-            RSKwarning('Default schedule resolved to schedule %d (most Temperature data).', id);
+            RSKwarning('Default schedule resolved%s (most Temperature data).', scheduletag(RSK, id, 'to'));
             return
         end
     catch
@@ -67,6 +67,6 @@ function id = resolvedefaultschedule(RSK)
     end
 
     % Fallback
-    RSKwarning('No Conductivity or Temperature data found to auto-detect the default schedule. Falling back to schedule 1.');
+    RSKwarning('No Conductivity or Temperature data found to auto-detect the default schedule. Falling back to the first schedule.');
     id = 1;
 end

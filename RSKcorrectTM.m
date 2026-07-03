@@ -131,7 +131,7 @@ if visualize ~= 0
     end
 end 
 
-logentry = ['Schedule ' num2str(scheduleId) ' thermal mass correction applied to conductivity with alpha = ' num2str(alpha) ', beta = ' num2str(beta) ' s^-1, and gamma = ' num2str(gamma) '.'];
+logentry = ['Thermal mass correction applied to conductivity' scheduletag(RSK, scheduleId) ' with alpha = ' num2str(alpha) ', beta = ' num2str(beta) ' s^-1, and gamma = ' num2str(gamma) '.'];
 RSK = RSKappendtolog(RSK, logentry);
     
 %% Nested Functions

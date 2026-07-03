@@ -149,7 +149,7 @@ for i = 1:RSK.scheduleNumber
 
     results = doSelect(RSK, dataquery);
     if isempty(results)
-        RSKwarning('No data found in that interval for schedule %d.', i)
+        RSKwarning('No data found in that interval%s.', scheduletag(RSK, i))
         continue
     end
 

@@ -167,11 +167,7 @@ for i = 1:numel(schedule_list)
     % RSKreaddata, one CSV file is saved, when it comes from RSKreadprofiles,
     % multiple CSV files are saved.
     [~,inputfilename,~] = fileparts(RSK.toolSettings.filename);
-    if RSK.scheduleNumber >1
-        filename = ([inputfilename '_schedule' num2str(scheduleId) '.csv']); 
-    else
-        filename = ([inputfilename '.csv']); 
-    end
+    filename = ([inputfilename schedulefilenametag(RSK, scheduleId) '.csv']);
     nchannels = length(channels);
     fmt_time = 'yyyy-mm-dd HH:MM:ss.FFF';
     channel_name_unit = strcat(RBR.channelnames, {'('}, RBR.channelunits, {'),   '});
@@ -218,12 +214,8 @@ for i = 1:numel(schedule_list)
         end
         
         % File name added with 'profile#' when rsk has profiles
-        if isProfile           
-            if RSK.scheduleNumber >1
-                filename = ([inputfilename '_schedule' num2str(scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']); 
-            else
-                filename = ([inputfilename, '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']); 
-            end
+        if isProfile
+            filename = ([inputfilename schedulefilenametag(RSK, scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']);
         end
 
         fid = fopen([outputdir filesep filename],'w');

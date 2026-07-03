@@ -135,7 +135,7 @@ end
 
 
 logdata = logentrydata(RSK, profile, direction);
-logentry = ['Schedule ' num2str(scheduleId) ' samples measured at a profiling velocity less than ' num2str(threshold) ' m/s were replaced with NaN on ' logdata '.'];
+logentry = ['Samples measured at a profiling velocity less than ' num2str(threshold) ' m/s were replaced with NaN on ' logdata scheduletag(RSK, scheduleId) '.'];
 RSK = RSKappendtolog(RSK, logentry);
 
 % Option D: sync RSK.data snapshot at public function exit

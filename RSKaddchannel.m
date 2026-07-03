@@ -83,7 +83,7 @@ end
 RSK.dataArrays{scheduleId} = temp;
 RSK = appendnanchannel(RSK, scheduleId, Ncol);
 RSK.data = RSK.dataArrays{1};
-logentry = [channel ' (' unit ') added to schedule' num2str(scheduleId) ' data table by RSKaddchannel'];
+logentry = [channel ' (' unit ') added to the data table by RSKaddchannel' scheduletag(RSK, scheduleId)];
 RSK = RSKappendtolog(RSK, logentry);
 
 end

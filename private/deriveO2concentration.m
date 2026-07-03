@@ -101,7 +101,7 @@ for c = O2SCol
             oxcon = sat2con_Weiss(oxsat, temp, sal, unit);
             RSK.dataArrays{scheduleId}(ndx).values(:,O2CCol) = oxcon;
         end
-        logentry = sprintf('O2 concentration for schedule %d in unit of %s is derived from measured O2 saturation.',scheduleId,unit);
+        logentry = sprintf('O2 concentration%s in unit of %s is derived from measured O2 saturation.', scheduletag(RSK, scheduleId), unit);
         RSK = RSKappendtolog(RSK, logentry);
     end
     k=k+1;

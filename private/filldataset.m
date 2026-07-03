@@ -48,7 +48,12 @@ function filled_datasets = filldataset(RSK, schedule_list, channels, dataref)
         dataset = RSK.dataArrays{schedule};
 
         if ~isfield(dataset, 'tstamp') || ~isfield(dataset, 'values')
-            warning('Schedule %d is missing required fields. Skipping.', schedule);
+            if RSK.scheduleNumber > 1 && isfield(RSK.schedules, 'label') ...
+                    && ~isempty(RSK.schedules(schedule).label)
+                warning('Schedule %s is missing required fields. Skipping.', RSK.schedules(schedule).label);
+            else
+                warning('A schedule is missing required fields. Skipping.');
+            end
             continue
         end
 

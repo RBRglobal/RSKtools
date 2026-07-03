@@ -98,7 +98,7 @@ if visualize ~= 0
     end
 end 
 
-logentry = ['Schedule ' num2str(scheduleId) ' long term dynamic correction applied to conductivity with CTcoef = ' num2str(CTcoef) '.'];
+logentry = ['Long term dynamic correction applied to conductivity' scheduletag(RSK, scheduleId) ' with CTcoef = ' num2str(CTcoef) '.'];
 RSK = RSKappendtolog(RSK, logentry);
 
 % Option D: sync RSK.data snapshot at public function exit
