@@ -31,3 +31,8 @@ correcttempADCcal
 ================================
 
 .. autofunction:: correcttempADCcal
+
+inairO2calibration
+================================
+
+.. autofunction:: inairO2calibration
