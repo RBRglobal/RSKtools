@@ -1,0 +1,7 @@
+# Documentation build dependencies.
+# Build the docs with:
+#     pip install -r docs/requirements.txt
+#     make -C docs html
+sphinx
+furo
+sphinxcontrib-matlabdomain

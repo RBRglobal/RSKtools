@@ -36,4 +36,4 @@ Version 3.7.0 (2026-06-08)
 * Fixed ``RSKderiveseapressure`` erroring on a multi-schedule file with no pressure channel (the no-pressure sentinel reached the cross-schedule fetch as an invalid column index)
 * Normalised prose to British English, fixed typos, and corrected docstring/code mismatches found in an audit
 
-For releases before 3.7.0, see the ``Contents.m`` file and the online documentation at https://docs.rbr-global.com/rsktools.
+For releases before 3.7.0, see the ``Contents.m`` file.
