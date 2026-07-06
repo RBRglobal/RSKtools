@@ -1,5 +1,5 @@
 %% Post-processing RBR data with RSKtools
-% RSKtools v3.7.0;
+% RSKtools v3.8.0;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
 % 2025-02-24

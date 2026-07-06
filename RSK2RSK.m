@@ -66,6 +66,16 @@ else
     mksqlite('OPEN',[outputdir filesep newfile]);
     createSchema(nchannel);
     writeData(RSK, data, newfile);
+    % v2 barometer persistence: write the barometer/barometerData tables and
+    % bump the schema to 2.19.0 (Ruskin's v2 barometer bump) when below it --
+    % matching what Ruskin produces for a corrected v2 file. The pres002
+    % channel and its applied-patm data column are already written above.
+    if isfield(RSK, 'barometer') && ~isempty(RSK.barometer)
+        writebarometertables(RSK);
+        if ~iscompatibleversion(RSK, 2, 19, 0)
+            mksqlite('UPDATE dbInfo SET version = ''2.19.0''');
+        end
+    end
     mksqlite('CLOSE')
 end
 
@@ -151,7 +161,8 @@ end
 
 function insertDbInfo(RSK)
     % RSK2RSK only writes v2 files (3.0.0+ is rejected above) in the EPdesktop data
-    % layout, so keep the source version and force the EPdesktop type.
+    % layout, so write the source version (the caller bumps it to 2.19.0 for a
+    % corrected v2 export) and force the EPdesktop type.
     formatAndTransact('INSERT INTO dbInfo VALUES','("%s","EPdesktop")',{RSK.dbInfo(end).version});
 end
 

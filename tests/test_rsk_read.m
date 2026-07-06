@@ -9,6 +9,19 @@ classdef test_rsk_read < matlab.unittest.TestCase
         GOLDEN_DATA_DIR = fullfile(fileparts(mfilename('fullpath')), 'rsks', 'rsktools', 'mRSKtools_data');
         MAIN_RSK = 'ful_cont_2.18.2_profiling.rsk';
         GOLDEN_RSK = 'EPd_wave_2.0.0_profiling.rsk';
+        % Fixtures scoped to the RSKTOOLS-465 barometer suite. They are not
+        % valid inputs for the generic "iterate every RSK" loops below: the
+        % Mensor source has NULL dataset bounds (RSKreaddata returns empty)
+        % and the golden carries post-processing-only content.
+        EXCLUDE_RSKS = {'RBRbarometer_partial.rsk', ...
+                        'RSK-13583-pre-barometer.rsk', ...
+                        'RSK-13583-golden.rsk', ...
+                        'baro_sl3_uncorrected_EPd_2.18.2.rsk', ...
+                        'baro_sl3_corrected_EPd_2.19.0.rsk', ...
+                        'baro_sl3_source_full_3.2.0.rsk', ...
+                        'baro_sl4_uncorrected_full_3.3.0.rsk', ...
+                        'baro_sl4_corrected_full_3.3.0.rsk', ...
+                        'baro_sl4_source_full_3.2.0.rsk'};
     end
 
     methods (Test)
@@ -41,6 +54,7 @@ classdef test_rsk_read < matlab.unittest.TestCase
 
             % --- Generic RSK tests: open every .rsk in the directory ---
             rskFiles = dir(fullfile(testCase.RSK_DIR, '*.rsk'));
+            rskFiles = rskFiles(~ismember({rskFiles.name}, testCase.EXCLUDE_RSKS));
             testCase.verifyGreaterThan(numel(rskFiles), 0, ...
                 'Test directory should contain at least one RSK file.');
 
@@ -80,6 +94,7 @@ classdef test_rsk_read < matlab.unittest.TestCase
 
             % --- Generic RSK tests: open + readdata for every RSK file ---
             rskFiles = dir(fullfile(testCase.RSK_DIR, '*.rsk'));
+            rskFiles = rskFiles(~ismember({rskFiles.name}, testCase.EXCLUDE_RSKS));
             for k = 1:numel(rskFiles)
                 fpath = fullfile(testCase.RSK_DIR, rskFiles(k).name);
                 r = RSKopen(fpath);

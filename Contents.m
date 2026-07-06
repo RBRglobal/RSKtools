@@ -1,5 +1,5 @@
 % RSKTOOLS
-% Version 3.7.0 2026-06-08
+% Version 3.8.0 2026-06-25
 %
 % 1.  This toolbox depends on the presence of a functional mksqlite
 % library.  We have included a couple of versions here for Windows (32 bit/
@@ -89,6 +89,8 @@
 %   RSKcreate               - convert any data into rsk structure
 %   RSKaddchannel           - add a new channel to existing RSK structure
 %   RSKaddstationdata       - add station data to RSK data structure
+%   RSKimportbarometer      - import a barometer source and attach it for barometric correction of sea pressure
+%   RSKremovebarometer      - remove an imported barometer and re-derive sea pressure with constant atmospheric pressure
 %   RSKremovecasts          - remove either downcasts or upcasts in the RSK structure
 %   RSKappendtolog          - append the entry and current time to the log field
 %   RSKsettings             - set up global parameters for RSKtools

@@ -48,3 +48,11 @@ channelallnan
 =================
 
 .. autofunction:: channelallnan
+
+
+Barometric correction
+=========================
+
+.. autofunction:: RSKimportbarometer
+
+.. autofunction:: RSKremovebarometer

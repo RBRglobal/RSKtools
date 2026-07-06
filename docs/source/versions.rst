@@ -9,8 +9,8 @@ RSK files have different types and versions,
 either of which may lead to differences in the underlying dataset structure.
 RSKtools currently supports RSKs that are:
 
-* "full" version from 2.0.0 to 3.2.0
-* "EPdesktop" version from 1.13.4 to 2.18.2
+* "full" version from 2.0.0 to 3.3.0
+* "EPdesktop" version from 1.13.4 to 2.19.0
 
 .. Note::
 
