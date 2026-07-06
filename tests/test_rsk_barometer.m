@@ -392,6 +392,38 @@ classdef test_rsk_barometer < matlab.unittest.TestCase
                 'Explicit patm should be subtracted, not the barometer values.');
         end
 
+        function test_derive_uncorrected_schedule_not_all_nan(testCase)
+        % RSKTOOLS-482: a second pressure-bearing schedule the barometer does
+        % not cover (its samples are absent from barometerData) must fall back
+        % to constant atmospheric pressure, not produce all-NaN sea pressure.
+            rsk = openmarine(testCase.MARINE_PRE);
+            n = numel(rsk.schedules);
+            rsk.schedules(n+1) = rsk.schedules(1);
+            rsk.schedules(n+1).scheduleID = 99;
+            rsk.schedules(n+1).label = 'sch_Pressure2';
+            rsk.dataArrays{n+1} = rsk.dataArrays{1};
+            % Shift the clone's timestamps +1 h so none match barometerData
+            % (which is built from the first pressure schedule only).
+            rsk.dataArrays{n+1}.tstamp = rsk.dataArrays{n+1}.tstamp + 1/24;
+            rsk.scheduleNumber = numel(rsk.schedules);
+
+            src = coveringmatrix(rsk, 10.10);
+            evalc('rsk = RSKimportbarometer(rsk, src);');
+            rsk = RSKderiveseapressure(rsk);
+
+            Pcol  = getchannelindex(rsk, 'Pressure');
+            SPcol = getchannelindex(rsk, 'Sea Pressure');
+            sp1   = rsk.dataArrays{1}.values(:, SPcol);
+            spC   = rsk.dataArrays{n+1}.values(:, SPcol);
+            pC    = rsk.dataArrays{n+1}.values(:, Pcol);
+            testCase.verifyTrue(all(isfinite(sp1)), ...
+                'Corrected schedule sea pressure must be finite.');
+            finiteP = isfinite(pC);
+            testCase.verifyTrue(any(finiteP), 'Clone must carry finite pressure.');
+            testCase.verifyTrue(all(isfinite(spC(finiteP))), ...
+                'Uncorrected pressure schedule must fall back to constant patm, not all-NaN.');
+        end
+
         %% ===== Remove =====
 
         function test_remove_roundtrip(testCase)

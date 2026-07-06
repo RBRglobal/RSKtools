@@ -23,8 +23,10 @@ function RSK = RSKinairO2calibration(RSK, varargin)
 %
 % Window selection: if 'window_start' is omitted, the first in-air window is
 % auto-detected from salinity (a Salinity channel is REQUIRED for this). If
-% 'window_start' is given, 5 samples are taken from each timestamp (no salinity
-% needed); with a Salinity channel those points are validated to be in air
+% 'window_start' is given, 5 samples spaced at least 2 s apart are taken from
+% each timestamp (the subsampling drops the near-duplicate readings a logger
+% faster than 0.5 Hz produces, which would otherwise bias the gain; no salinity
+% needed). With a Salinity channel those points are validated to be in air
 % (S = 0) and rejected otherwise.
 %
 % Inputs:
@@ -40,7 +42,8 @@ function RSK = RSKinairO2calibration(RSK, varargin)
 %
 %                 window_start - Start time(s) of the in-air window(s), as a
 %                       MATLAB datenum or datetime in the same (UTC) time base as
-%                       RSK timestamps. Each selects the 5 samples after it.
+%                       RSK timestamps. Each selects the 5 samples at least 2 s
+%                       apart starting from it.
 %                       Default [] -> a single in-air window is auto-detected from
 %                       salinity (requires a Salinity channel).
 %
@@ -280,8 +283,8 @@ if strcmp(model.kind, 'constant')
 else
     gainMsg = sprintf('gain(t)=%.3e*t+%.5f (linear drift)', model.slope, model.intercept);
 end
-logentry = sprintf('Schedule %s %s: in-air ODO calibration over %d window(s) via inairO2calibration; %s.', ...
-    num2str(scheduleId), strjoin(added, ' / '), nWindows, gainMsg);
+logentry = sprintf('%s: in-air ODO calibration over %d window(s) via inairO2calibration%s; %s.', ...
+    strjoin(added, ' / '), nWindows, scheduletag(RSK, scheduleId), gainMsg);
 RSK = RSKappendtolog(RSK, logentry);
 
 % Sync RSK.data snapshot at public-function exit.

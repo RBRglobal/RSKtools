@@ -99,6 +99,10 @@ if isempty(patm) && isfield(RSK, 'barometer') && ~isempty(RSK.barometer) && ~use
 end
 if usebarometer
     offsetms = readoffsetfromutcms(RSK, []);
+    % Constant default atmospheric pressure (instrument parameter, else
+    % 10.1325 dbar), used as the fallback for a pressure-bearing schedule the
+    % barometer does not cover (see the cast loop below).
+    defaultpatm = getatmosphericpressure(RSK);
 else
     % Resolve patm into one value (scalar or per-sample vector) per schedule.
     patm_list = resolvepatm(RSK, patm, schedule_list, data_list);
@@ -124,6 +128,16 @@ for i = 1:numel(data_list)
         else
             if usebarometer
                 patm_i = barometerpatm(RSK, data(ndx).tstamp, offsetms);
+                % barometerData holds only the corrected schedule's timestamps,
+                % so a second pressure-bearing schedule joins to all-NaN patm.
+                % Fall back to the constant default atmospheric pressure for the
+                % unmatched samples so its sea pressure is left uncorrected
+                % rather than all-NaN (RSKTOOLS-482 review).
+                pcolvals = data(ndx).values(:, Pcol);
+                nanmask = isnan(patm_i);
+                if any(nanmask) && any(isfinite(pcolvals))
+                    patm_i(nanmask) = defaultpatm;
+                end
             end
             seapressure = data(ndx).values(:, Pcol) - patm_i;
         end
