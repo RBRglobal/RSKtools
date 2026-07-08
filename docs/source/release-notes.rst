@@ -9,7 +9,7 @@ Version 3.8.0 (2026-07-10)
 * Barometric correction of sea pressure: ``RSKimportbarometer`` loads an atmospheric-pressure series (from a barometer ``.rsk``, a ``.csv``, a measured pressure channel of the same RSK, or an Nx2 ``[utc_ms, dbar]`` matrix) and attaches it to the marine RSK; ``RSKderiveseapressure`` (called without ``patm``) then subtracts it for a corrected sea pressure, and ``RSKremovebarometer`` reverts to the constant atmospheric pressure. Marine samples outside the barometer's coverage take the nearest reading held constant.
 * ``RSKopen`` reads back a previously imported barometer; ``RSK2RSKFULL`` (v3) and ``RSK2RSK`` (v2) persist it on export.
 * Eligible files are schema 3.2.0+, or 2.18.2/2.19.0 with dbType ``full``/``live``/``EPdesktop``.
-* ``RSKopen``/``RSKreaddata`` now handle files with no deployment/epoch metadata by falling back to a wide time window; also fixed ``readpowertable`` erroring on an empty ``firmwareType``.
+* ``RSKopen``/``RSKreaddata`` now handle files with no deployment/epoch metadata by falling back to a wide time window; ``RSKderiveseapressure`` falls back to the default atmospheric pressure when there is no ``ATMOSPHERE`` parameter; also fixed ``readpowertable`` erroring on an empty ``firmwareType``.
 * User-facing output (logs, warnings/errors, plot titles, export filenames) now always uses the schedule label, never the numeric schedule id.
 * Fixed a channel/data column index shift when a channel is hidden on pre-3.0.0 schema files.
 * Restyled the Sphinx documentation.

@@ -23,13 +23,22 @@ function pAtm = getatmosphericpressure(RSK)
 
 rsksettings = RSKsettings;
 
-if isfield(RSK, 'parameterKeys')
-    atmrow = strcmpi({RSK.parameterKeys.key}, 'ATMOSPHERE');
-    pAtm = str2double(RSK.parameterKeys(atmrow).value);
-elseif isfield(RSK, 'parameters') && ~isempty(RSK.parameters)
+% Default unless a valid ATMOSPHERE parameter is found. Guard the parameterKeys
+% path: a file may have parameterKeys with no ATMOSPHERE row (e.g. a barometer
+% reference export with no deployment metadata), in which case indexing an
+% empty match and calling str2double on it errored (RSKTOOLS-482).
+pAtm = rsksettings.atmosphericPressure;
+
+if isfield(RSK, 'parameterKeys') && ~isempty(RSK.parameterKeys)
+    idx = find(strcmpi({RSK.parameterKeys.key}, 'ATMOSPHERE'), 1);
+    if ~isempty(idx)
+        val = str2double(RSK.parameterKeys(idx).value);
+        if isscalar(val) && isfinite(val)
+            pAtm = val;
+        end
+    end
+elseif isfield(RSK, 'parameters') && ~isempty(RSK.parameters) && isfield(RSK.parameters, 'atmosphere')
     pAtm = RSK.parameters.atmosphere;
-else 
-    pAtm = rsksettings.atmosphericPressure;
 end
 
 end
