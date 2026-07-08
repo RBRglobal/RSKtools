@@ -465,6 +465,20 @@ if numel(g) == 1
     model = struct('kind', 'constant', 'value', g(1));
     return
 end
+if numel(g) == 2
+    % Two windows define a line exactly (R^2 == 1; the slope standard error is
+    % undefined with zero residual degrees of freedom), so accept the drift line
+    % directly rather than averaging (RSKTOOLS-482). Equal timestamps -> no
+    % slope -> use the mean.
+    if t(2) ~= t(1)
+        slope = (g(2) - g(1)) / (t(2) - t(1));
+        intercept = g(1) - slope * t(1);
+        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept);
+    else
+        model = struct('kind', 'constant', 'value', mean(g));
+    end
+    return
+end
 if numel(g) >= 3
     X = [t, ones(numel(t), 1)];
     beta = X \ g;

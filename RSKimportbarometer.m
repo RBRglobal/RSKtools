@@ -42,8 +42,12 @@ function RSK = RSKimportbarometer(RSK, source, varargin)
 %                          carries finite samples in more than one schedule).
 %                          Default ''.
 %
-%               - sourceTzOffsetHours - Override the source UTC offset.
-%                          [] = auto-detect. Default [].
+%               - sourceTzOffsetHours - Source UTC offset (OFFSET_FROM_UTC
+%                          convention: hours east of UTC, negative west). For
+%                          an RSK source, [] auto-detects the stored
+%                          OFFSET_FROM_UTC; for a CSV source it sets the tz of
+%                          naive timestamps ([] treats them as UTC). Timestamps
+%                          with an explicit offset are unaffected. Default [].
 %
 %               - csvHints            - Struct of CSV parsing overrides with
 %                          any of the fields hasHeader (logical), timeFormat
@@ -139,7 +143,7 @@ if isnumeric(source)
 
 elseif (ischar(source) || isstring(source)) && endswithci(char(source), '.csv')
     sourceFile = char(source);
-    [sourceTsUtcMs, sourcePDbar] = parsebarometercsv(sourceFile, csvHints);
+    [sourceTsUtcMs, sourcePDbar] = parsebarometercsv(sourceFile, csvHints, sourceTzOffsetHours);
     serialId = '';
     [~, nm, ext] = fileparts(sourceFile);
     name = [nm ext];   % e.g. 'barometer-partial.csv'

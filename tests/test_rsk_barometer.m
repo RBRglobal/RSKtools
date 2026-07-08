@@ -132,6 +132,38 @@ classdef test_rsk_barometer < matlab.unittest.TestCase
                 'Post-tail should hold the CSV''s last reading.');
         end
 
+        function test_csv_source_tz_offset_shifts_applied_series(testCase)
+        % RSKTOOLS-482: sourceTzOffsetHours must be honored for a CSV source. A
+        % naive CSV timestamp (no tz suffix) is interpreted in the source tz, so
+        % a source offset shifts it in UTC and changes the per-marine-sample
+        % interpolation -> the applied series must differ from the no-offset
+        % (UTC) case. Uses a self-made naive-timestamp ramp CSV spanning the
+        % marine day (the shipped fixture uses explicit-Z timestamps, which
+        % correctly ignore the offset). parsebarometercsv is private and not
+        % callable from a test; this drives the public path. The exact
+        % naive->UTC arithmetic is unit-tested in the pyRSKtools sibling.
+            csvPath = fullfile(testCase.OutputDir, 'naive_ramp.csv');
+            fid = fopen(csvPath, 'w');
+            fprintf(fid, 'timestamp,pressure_dbar\n');
+            % Hourly naive timestamps across the marine day (marine data is
+            % 2026-03-19 ~20:02-20:12 UTC) with a time-varying pressure ramp.
+            for hh = 0:23
+                fprintf(fid, '2026-03-19T%02d:00:00,%.4f\n', hh, 10.00 + 0.01 * hh);
+            end
+            fclose(fid);
+
+            rsk0 = openmarine(testCase.MARINE_PRE);
+            rsk0 = RSKimportbarometer(rsk0, csvPath);                     % naive -> UTC
+            applied0 = rsk0.barometerData.pressure;
+
+            rsk1 = openmarine(testCase.MARINE_PRE);
+            rsk1 = RSKimportbarometer(rsk1, csvPath, 'sourceTzOffsetHours', 2);  % naive -> UTC-2h
+            applied1 = rsk1.barometerData.pressure;
+
+            testCase.verifyFalse(isequaln(applied0, applied1), ...
+                'A +2 h source offset on a naive-timestamp CSV should change the applied series.');
+        end
+
         function test_import_matrix_source(testCase)
         % Nx2 matrix source [utc_ms dbar]: covering constant source applies
         % the constant everywhere; no serial/name/sourceFile metadata.
