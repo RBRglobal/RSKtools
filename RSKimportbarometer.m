@@ -68,7 +68,7 @@ function RSK = RSKimportbarometer(RSK, source, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-06-11
+% Last revision: 2026-07-09
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);

@@ -24,7 +24,7 @@ function RSK = RSKreadprofiles(RSK, varargin)
 %                       the profiles. Default is to read all the profiles. 
 % 
 %                 direction - 'up' for upcast, 'down' for downcast, or
-%                       `both` for all. Default is 'both'.
+%                       'both' for all. Default is 'both'.
 %
 % Outputs:
 %    RSK - RSK structure containing individual casts as each element in the

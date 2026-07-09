@@ -36,14 +36,14 @@ function RSK = RSKreaddata(RSK, varargin)
 % Example: 
 %    rsk = RSKopen('sample.rsk');  
 %    % Read 1/2 day of data since logger started.
-%    rsk = RSKreaddata(rsk, 't2', RSK.epochs.startTime+0.5);
+%    rsk = RSKreaddata(rsk, 't2', rsk.epochs.startTime+0.5);
 %
 % See also: RSKopen, RSKreadburstdata.
 %
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-03-31
+% Last revision: 2026-07-09
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);

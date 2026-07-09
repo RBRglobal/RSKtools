@@ -44,7 +44,8 @@ function [gain, dissolvedO2ConcentrationCorrected, dissolvedO2SaturationCorrecte
 %
 %    dissolvedO2ConcentrationCorrected - gain .* concentration (umol/L), N-by-1.
 %
-%    dissolvedO2SaturationCorrected - gain .* optode saturation (%), N-by-1.
+%    dissolvedO2SaturationCorrected - gain .* saturation (%), where saturation
+%                 is converted from the input concentration via O2ctoO2s, N-by-1.
 %
 %    gainSeries - Per-sample gain m = pO2air ./ pO2 (a stability check), N-by-1.
 %                 Non-finite ratios (e.g. from a sample reading 0) are set to NaN

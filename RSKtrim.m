@@ -24,7 +24,7 @@ function [RSK, trimidx] = RSKtrim(RSK, varargin)
 %
 %    [Optional] - channel - Apply the flag to specified channels.
 %                       Default is all channels. When action is set to 
-%                       'remove`, specifying channel will not work.
+%                       'remove', specifying channel will not work.
 %
 %                 profile - Profile number. Default is to operate
 %                       on all profiles.

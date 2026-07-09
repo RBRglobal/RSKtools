@@ -55,6 +55,7 @@
 %   RSKderivevelocity       - derive profiling rate from depth and time
 %   RSKderiveC25            - derive specific conductivity at 25 degree Celsius
 %   RSKderiveO2             - derive O2 saturation or concentration
+%   RSKinairO2calibration   - compute in-air calibration gain for an optical dissolved-oxygen (ODO) sensor
 %   RSKderivebuoyancy       - derive buoyancy frequency and stability
 %   RSKderivesigma          - derive density anomaly relative to P = 0 dbar
 %   RSKderivetheta          - derive potential temperature

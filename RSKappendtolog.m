@@ -5,9 +5,8 @@ function RSK = RSKappendtolog(RSK, logentry)
 % Syntax:  [RSK] = RSKappendtolog(RSK, logentry)
 % 
 % Adds the current time and log entry to the log field in the RSK structure.
-% If creates a field called log if none are existent. It only ever appends
-% entries to 
-% the end. 
+% Creates the log field if it does not exist. It only ever appends entries
+% to the end.
 %
 % Inputs:
 %    [Required] - RSK - Structure containing the logger metadata
