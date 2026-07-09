@@ -27,11 +27,12 @@ function RSK = RSKinairO2calibration(RSK, varargin)
 %
 % Window selection: if 'window_start' is omitted, the first in-air window is
 % auto-detected from salinity (a Salinity channel is REQUIRED for this). If
-% 'window_start' is given, 5 samples spaced at least 2 s apart are taken from
-% each timestamp (the subsampling drops the near-duplicate readings a logger
-% faster than 0.5 Hz produces, which would otherwise bias the gain; no salinity
-% needed). With a Salinity channel those points are validated to be in air
-% (S = 0) and rejected otherwise.
+% 'window_start' is given, 5 samples are taken from each timestamp (no salinity
+% needed). In both modes the selected samples are spaced at least 2 s apart:
+% the subsampling drops the near-duplicate readings a logger sampling faster
+% than 1 Hz produces, which would otherwise bias the gain. With a Salinity
+% channel those points are validated to be in air (S = 0) and rejected
+% otherwise.
 %
 % Inputs:
 %    [Required] - RSK - Structure containing logger data.
