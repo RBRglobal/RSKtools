@@ -2,7 +2,7 @@ function [ts_utc_ms, p_dbar] = parsebarometercsv(path, hints, sourceTzOffsetHour
 
 % parsebarometercsv - Parse a barometer CSV into UTC ms + dbar column vectors.
 %
-% Syntax:  [ts_utc_ms, p_dbar] = parsebarometercsv(path, [hints])
+% Syntax:  [ts_utc_ms, p_dbar] = parsebarometercsv(path, [hints], [sourceTzOffsetHours])
 %
 % Mirrors pyRSKtools' _parse_barometer_csv (Ruskin's CsvBarometerReader):
 %
@@ -31,6 +31,11 @@ function [ts_utc_ms, p_dbar] = parsebarometercsv(path, hints, sourceTzOffsetHour
 %                                    non-numeric timestamp fields.
 %                   pressureUnits  - char, one of 'bar'/'dbar'/'kpa'/'psi'
 %                                    (case-insensitive).
+%
+%    [Optional] - sourceTzOffsetHours - scalar, OFFSET_FROM_UTC convention
+%                   (hours east of UTC, negative west). Applied ONLY to naive
+%                   timestamps (no explicit zone in the string); epoch numbers
+%                   and explicit-offset timestamps are unaffected.
 %
 % Outputs:
 %    ts_utc_ms - Column vector of UTC milliseconds (double, exact).

@@ -5,8 +5,8 @@ function pAtm = getatmosphericpressure(RSK)
 % Syntax:  [pAtm] = GETATMOSPHERICPRESSURE(RSK)
 %
 % Uses the parameterKeys or parameters field to find the atmospheric
-% pressure, if it is not there or there is no parameters field, it uses a  
-% default value of 10.1325 dbar.
+% pressure. If there is no ATMOSPHERE entry (or no parameters field at all),
+% it falls back to RSKsettings.atmosphericPressure (default 10.1325 dbar).
 %
 % Inputs:
 %    RSK - Structure containing the logger metadata and data.
@@ -19,7 +19,7 @@ function pAtm = getatmosphericpressure(RSK)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2020-01-17
+% Last revision: 2026-07-08
 
 rsksettings = RSKsettings;
 

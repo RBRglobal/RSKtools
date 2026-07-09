@@ -5,7 +5,11 @@ function RSK = RSKinairO2calibration(RSK, varargin)
 %
 % Locates in-air window(s), computes the salinity-uncompensated (S = 0) optode
 % reading there, derives a calibration gain (constant, or a time-dependent linear
-% drift fit when supported by >= 3 windows), applies it across the full record,
+% drift fit when supported by >= 2 windows -- 2 windows define the line exactly,
+% while a >= 3-window fit is significance/R^2-gated and otherwise falls back to
+% the mean gain), applies it across the full record -- holding the gain constant
+% at its endpoint values outside the span of the fitted windows rather than
+% extrapolating the drift line --
 % and adds the corrected ODO channel(s) ('Dissolved O2 saturation corrected'
 % and/or 'Dissolved O2 concentration corrected'). The gain is written to the log.
 %
@@ -465,6 +469,11 @@ if numel(g) == 1
     model = struct('kind', 'constant', 'value', g(1));
     return
 end
+% Time span of the fitted windows. applyGain holds the gain constant at its
+% endpoint values outside [tLo, tHi] rather than extrapolating the drift line
+% across the whole record (RSKTOOLS-482).
+tLo = min(t);
+tHi = max(t);
 if numel(g) == 2
     % Two windows define a line exactly (R^2 == 1; the slope standard error is
     % undefined with zero residual degrees of freedom), so accept the drift line
@@ -473,7 +482,8 @@ if numel(g) == 2
     if t(2) ~= t(1)
         slope = (g(2) - g(1)) / (t(2) - t(1));
         intercept = g(1) - slope * t(1);
-        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept);
+        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept, ...
+            'tLo', tLo, 'tHi', tHi);
     else
         model = struct('kind', 'constant', 'value', mean(g));
     end
@@ -498,7 +508,8 @@ if numel(g) >= 3
             && abs(slope) >= se(1) && abs(intercept) >= se(2);
     end
     if significant && r2 >= r2Threshold
-        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept);
+        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept, ...
+            'tLo', tLo, 'tHi', tHi);
         return
     end
 end
@@ -511,7 +522,10 @@ value = value(:);
 if strcmp(model.kind, 'constant')
     out = model.value * value;
 else
-    out = (model.slope * timeS(:) + model.intercept) .* value;
+    % Hold the gain constant at its endpoint values outside the fitted window
+    % span so the drift line is never extrapolated across the record.
+    tClamped = min(max(timeS(:), model.tLo), model.tHi);
+    out = (model.slope * tClamped + model.intercept) .* value;
 end
 end
 
