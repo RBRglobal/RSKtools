@@ -138,7 +138,8 @@ function RSK = readstandardtablesv300(RSK)
         RSK.epochs.startTime = rsktime2datenum(RSK.epochs.startTime);
         RSK.epochs.endTime = rsktime2datenum(RSK.epochs.endTime);
     else
-        RSK.epochs = struct('startTime', datenum(2000,1,1,0,0,0),'endTime', datenum(2100,1,1,0,0,0));  
+        RSKwarning('This RSK has no valid deployment/epoch start/end time; reading the entire table. Pass explicit t1/t2 to RSKreaddata to bound the read.');
+        RSK.epochs = struct('startTime', datenum(1970,1,1,0,0,0),'endTime', datenum(2200,1,1,0,0,0));
     end
 
     % read schedule table

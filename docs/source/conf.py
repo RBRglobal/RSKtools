@@ -9,7 +9,7 @@ this_dir = os.path.dirname(os.path.abspath(__file__))
 project = "RSKtools"
 copyright = "2026, RBR"
 author = "RBR"
-version = "3.7.0"
+version = "3.8.0"
 release = version
 
 # -- General configuration ---------------------------------------------------
@@ -34,8 +34,8 @@ exclude_patterns = []
 
 # -- Options for HTML output -------------------------------------------------
 
-# Restyle on the Furo theme per RBR's official Visual Style Guide (RSKTOOLS-478;
-# Confluence MRK "Visual style guide"). Palette: RBR red #BA0C2F, dark gray
+# Restyle on the Furo theme per RBR's official Visual Style Guide. Palette:
+# RBR red #BA0C2F, dark gray
 # #464646, light gray #D3D3D3, near-black #27251F, white. Typeface: Frutiger LT
 # Std (licensed; not web-embeddable) with a humanist sans-serif web fallback
 # (Source Sans 3) per the guide's web-safe rule.

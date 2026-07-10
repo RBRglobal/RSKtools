@@ -2,7 +2,7 @@
 % RSKtools v3.8.0;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2025-02-24
+% 2026-07-10
 
 %% Introduction
 % |RSKtools| is RBR's open source Matlab toolbox for reading,
@@ -302,7 +302,7 @@ caxis(ax_hdl(3),[0 10])
 
 %%
 % |RSK2CSV(rsk,'channel',{'Depth','Temperature','Salinity','Dissolved O2'},
-%              'profile', 1:3 ,'comment','Hey Jude');|
+%              'profile', 1:3 ,'comment','Processed with RSKtools');|
 %
 % RSKtools also has export functions to write Ocean Data View files,
 % MAT files, and Ruskin RSK files.

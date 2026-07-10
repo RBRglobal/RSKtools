@@ -18,7 +18,7 @@ function RSK = RSKcorrecttau(RSK, varargin)
 % Fozdar, F.M., G.J. Parkar, and J. Imberger, 1985: Matching
 % Temperature and Conductivity Sensor Response
 % Characteristics. J. Phys. Oceanogr., 15, 1557-1569,
-% https://doi.org/10.1175/1520-0485(1985)015<1557:MTACSR>2.0.CO;2
+% https://doi.org/10.1175/1520-0485%281985%29015%3C1557:MTACSR%3E2.0.CO;2
 %    
 % Inputs:
 %   [Required] - RSK - Structure containing logger data.

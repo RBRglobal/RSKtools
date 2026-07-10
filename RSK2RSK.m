@@ -16,6 +16,10 @@ function newfile = RSK2RSK(RSK, varargin)
 % multi-schedule files) raises an error; use RSK2RSKFULL for those, which
 % preserves the original schema.
 %
+% When a barometer is attached (see RSKimportbarometer), its
+% barometer/barometerData tables are written into the EPdesktop export and
+% the schema is bumped to 2.19.0 so the correction persists in the new file.
+%
 % Inputs:
 %    [Required] - RSK - rsk structure
 %

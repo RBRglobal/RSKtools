@@ -240,6 +240,32 @@ classdef test_rsk_inairO2calibration < matlab.unittest.TestCase
             testCase.verifyGreaterThan(ratio(end), ratio(1));           % increasing
         end
 
+        function test_wrapper_linear_gain_clamped_outside_windows(testCase)
+            % RSKTOOLS-482: with two windows clustered near the start followed
+            % by a long tail, the drift line must be held constant at its
+            % endpoint gains outside the fitted window span, not extrapolated
+            % across the record (which would drive the correction to garbage).
+            cleanup = test_rsk_inairO2calibration.suppressWarn(); %#ok<NASGU>
+            segs = {'air', 20, 1.00; 'water', 20, NaN; ...
+                    'air', 20, 1.02; 'water', 300, NaN};
+            rsk = test_rsk_inairO2calibration.makeDeployment(segs, 'saturation', true, 0);
+            % window_start at the 2nd sample of each in-air segment.
+            starts = []; pos = 0;
+            for i = 1:size(segs, 1)
+                if strcmp(segs{i, 1}, 'air'), starts(end+1) = rsk.data.tstamp(pos + 2); end %#ok<AGROW>
+                pos = pos + segs{i, 2};
+            end
+            rsk = RSKinairO2calibration(rsk, 'humidity', 80, 'patm', 10.1325, 'window_start', starts);
+            % ratio == gain(t_clamped) per sample, so clamping bounds it to the
+            % fitted window gains [1.00, 1.02] instead of running away in the tail.
+            ratio = test_rsk_inairO2calibration.recoveredRatio(rsk);
+            testCase.verifyLessThan(max(ratio), 1.02 + 1e-3);
+            testCase.verifyGreaterThan(min(ratio), 1.00 - 1e-3);
+            % The long tail after the last window is held constant (flat).
+            tail = ratio(end-99:end);
+            testCase.verifyLessThan(max(tail) - min(tail), 1e-9);
+        end
+
         function test_wrapper_no_pressure_uses_patm(testCase)
             cleanup = test_rsk_inairO2calibration.suppressWarn(); %#ok<NASGU>
             rsk = test_rsk_inairO2calibration.makeDeployment( ...

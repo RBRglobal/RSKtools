@@ -132,6 +132,38 @@ classdef test_rsk_barometer < matlab.unittest.TestCase
                 'Post-tail should hold the CSV''s last reading.');
         end
 
+        function test_csv_source_tz_offset_shifts_applied_series(testCase)
+        % RSKTOOLS-482: sourceTzOffsetHours must be honored for a CSV source. A
+        % naive CSV timestamp (no tz suffix) is interpreted in the source tz, so
+        % a source offset shifts it in UTC and changes the per-marine-sample
+        % interpolation -> the applied series must differ from the no-offset
+        % (UTC) case. Uses a self-made naive-timestamp ramp CSV spanning the
+        % marine day (the shipped fixture uses explicit-Z timestamps, which
+        % correctly ignore the offset). parsebarometercsv is private and not
+        % callable from a test; this drives the public path. The exact
+        % naive->UTC arithmetic is unit-tested in the pyRSKtools sibling.
+            csvPath = fullfile(testCase.OutputDir, 'naive_ramp.csv');
+            fid = fopen(csvPath, 'w');
+            fprintf(fid, 'timestamp,pressure_dbar\n');
+            % Hourly naive timestamps across the marine day (marine data is
+            % 2026-03-19 ~20:02-20:12 UTC) with a time-varying pressure ramp.
+            for hh = 0:23
+                fprintf(fid, '2026-03-19T%02d:00:00,%.4f\n', hh, 10.00 + 0.01 * hh);
+            end
+            fclose(fid);
+
+            rsk0 = openmarine(testCase.MARINE_PRE);
+            rsk0 = RSKimportbarometer(rsk0, csvPath);                     % naive -> UTC
+            applied0 = rsk0.barometerData.pressure;
+
+            rsk1 = openmarine(testCase.MARINE_PRE);
+            rsk1 = RSKimportbarometer(rsk1, csvPath, 'sourceTzOffsetHours', 2);  % naive -> UTC-2h
+            applied1 = rsk1.barometerData.pressure;
+
+            testCase.verifyFalse(isequaln(applied0, applied1), ...
+                'A +2 h source offset on a naive-timestamp CSV should change the applied series.');
+        end
+
         function test_import_matrix_source(testCase)
         % Nx2 matrix source [utc_ms dbar]: covering constant source applies
         % the constant everywhere; no serial/name/sourceFile metadata.
@@ -390,6 +422,38 @@ classdef test_rsk_barometer < matlab.unittest.TestCase
             sp = rsk.dataArrays{1}.values(:, SPcol);
             testCase.verifyLessThan(max(abs(sp - (p - 10.1))), 1e-12, ...
                 'Explicit patm should be subtracted, not the barometer values.');
+        end
+
+        function test_derive_uncorrected_schedule_not_all_nan(testCase)
+        % RSKTOOLS-482: a second pressure-bearing schedule the barometer does
+        % not cover (its samples are absent from barometerData) must fall back
+        % to constant atmospheric pressure, not produce all-NaN sea pressure.
+            rsk = openmarine(testCase.MARINE_PRE);
+            n = numel(rsk.schedules);
+            rsk.schedules(n+1) = rsk.schedules(1);
+            rsk.schedules(n+1).scheduleID = 99;
+            rsk.schedules(n+1).label = 'sch_Pressure2';
+            rsk.dataArrays{n+1} = rsk.dataArrays{1};
+            % Shift the clone's timestamps +1 h so none match barometerData
+            % (which is built from the first pressure schedule only).
+            rsk.dataArrays{n+1}.tstamp = rsk.dataArrays{n+1}.tstamp + 1/24;
+            rsk.scheduleNumber = numel(rsk.schedules);
+
+            src = coveringmatrix(rsk, 10.10);
+            evalc('rsk = RSKimportbarometer(rsk, src);');
+            rsk = RSKderiveseapressure(rsk);
+
+            Pcol  = getchannelindex(rsk, 'Pressure');
+            SPcol = getchannelindex(rsk, 'Sea Pressure');
+            sp1   = rsk.dataArrays{1}.values(:, SPcol);
+            spC   = rsk.dataArrays{n+1}.values(:, SPcol);
+            pC    = rsk.dataArrays{n+1}.values(:, Pcol);
+            testCase.verifyTrue(all(isfinite(sp1)), ...
+                'Corrected schedule sea pressure must be finite.');
+            finiteP = isfinite(pC);
+            testCase.verifyTrue(any(finiteP), 'Clone must carry finite pressure.');
+            testCase.verifyTrue(all(isfinite(spC(finiteP))), ...
+                'Uncorrected pressure schedule must fall back to constant patm, not all-NaN.');
         end
 
         %% ===== Remove =====

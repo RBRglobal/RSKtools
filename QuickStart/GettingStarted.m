@@ -2,7 +2,7 @@
 % RSKtools v3.8.0;
 % RBR Ltd. Ottawa ON, Canada;
 % support@rbr-global.com;
-% 2025-04-15
+% 2026-07-10
 
 %% Introduction 
 % |RSKtools| is RBR's open source Matlab toolbox for reading,

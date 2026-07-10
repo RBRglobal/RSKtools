@@ -5,7 +5,11 @@ function RSK = RSKinairO2calibration(RSK, varargin)
 %
 % Locates in-air window(s), computes the salinity-uncompensated (S = 0) optode
 % reading there, derives a calibration gain (constant, or a time-dependent linear
-% drift fit when supported by >= 3 windows), applies it across the full record,
+% drift fit when supported by >= 2 windows -- 2 windows define the line exactly,
+% while a >= 3-window fit is significance/R^2-gated and otherwise falls back to
+% the mean gain), applies it across the full record -- holding the gain constant
+% at its endpoint values outside the span of the fitted windows rather than
+% extrapolating the drift line --
 % and adds the corrected ODO channel(s) ('Dissolved O2 saturation corrected'
 % and/or 'Dissolved O2 concentration corrected'). The gain is written to the log.
 %
@@ -24,8 +28,11 @@ function RSK = RSKinairO2calibration(RSK, varargin)
 % Window selection: if 'window_start' is omitted, the first in-air window is
 % auto-detected from salinity (a Salinity channel is REQUIRED for this). If
 % 'window_start' is given, 5 samples are taken from each timestamp (no salinity
-% needed); with a Salinity channel those points are validated to be in air
-% (S = 0) and rejected otherwise.
+% needed). In both modes the selected samples are spaced at least 2 s apart:
+% the subsampling drops the near-duplicate readings a logger sampling faster
+% than 1 Hz produces, which would otherwise bias the gain. With a Salinity
+% channel those points are validated to be in air (S = 0) and rejected
+% otherwise.
 %
 % Inputs:
 %    [Required] - RSK - Structure containing logger data.
@@ -40,7 +47,8 @@ function RSK = RSKinairO2calibration(RSK, varargin)
 %
 %                 window_start - Start time(s) of the in-air window(s), as a
 %                       MATLAB datenum or datetime in the same (UTC) time base as
-%                       RSK timestamps. Each selects the 5 samples after it.
+%                       RSK timestamps. Each selects the 5 samples at least 2 s
+%                       apart starting from it.
 %                       Default [] -> a single in-air window is auto-detected from
 %                       salinity (requires a Salinity channel).
 %
@@ -280,8 +288,8 @@ if strcmp(model.kind, 'constant')
 else
     gainMsg = sprintf('gain(t)=%.3e*t+%.5f (linear drift)', model.slope, model.intercept);
 end
-logentry = sprintf('Schedule %s %s: in-air ODO calibration over %d window(s) via inairO2calibration; %s.', ...
-    num2str(scheduleId), strjoin(added, ' / '), nWindows, gainMsg);
+logentry = sprintf('%s: in-air ODO calibration over %d window(s) via inairO2calibration%s; %s.', ...
+    strjoin(added, ' / '), nWindows, scheduletag(RSK, scheduleId), gainMsg);
 RSK = RSKappendtolog(RSK, logentry);
 
 % Sync RSK.data snapshot at public-function exit.
@@ -462,6 +470,26 @@ if numel(g) == 1
     model = struct('kind', 'constant', 'value', g(1));
     return
 end
+% Time span of the fitted windows. applyGain holds the gain constant at its
+% endpoint values outside [tLo, tHi] rather than extrapolating the drift line
+% across the whole record (RSKTOOLS-482).
+tLo = min(t);
+tHi = max(t);
+if numel(g) == 2
+    % Two windows define a line exactly (R^2 == 1; the slope standard error is
+    % undefined with zero residual degrees of freedom), so accept the drift line
+    % directly rather than averaging (RSKTOOLS-482). Equal timestamps -> no
+    % slope -> use the mean.
+    if t(2) ~= t(1)
+        slope = (g(2) - g(1)) / (t(2) - t(1));
+        intercept = g(1) - slope * t(1);
+        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept, ...
+            'tLo', tLo, 'tHi', tHi);
+    else
+        model = struct('kind', 'constant', 'value', mean(g));
+    end
+    return
+end
 if numel(g) >= 3
     X = [t, ones(numel(t), 1)];
     beta = X \ g;
@@ -481,7 +509,8 @@ if numel(g) >= 3
             && abs(slope) >= se(1) && abs(intercept) >= se(2);
     end
     if significant && r2 >= r2Threshold
-        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept);
+        model = struct('kind', 'linear', 'slope', slope, 'intercept', intercept, ...
+            'tLo', tLo, 'tHi', tHi);
         return
     end
 end
@@ -494,7 +523,10 @@ value = value(:);
 if strcmp(model.kind, 'constant')
     out = model.value * value;
 else
-    out = (model.slope * timeS(:) + model.intercept) .* value;
+    % Hold the gain constant at its endpoint values outside the fitted window
+    % span so the drift line is never extrapolated across the record.
+    tClamped = min(max(timeS(:), model.tLo), model.tHi);
+    out = (model.slope * tClamped + model.intercept) .* value;
 end
 end
 

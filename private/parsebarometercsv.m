@@ -1,8 +1,8 @@
-function [ts_utc_ms, p_dbar] = parsebarometercsv(path, hints)
+function [ts_utc_ms, p_dbar] = parsebarometercsv(path, hints, sourceTzOffsetHours)
 
 % parsebarometercsv - Parse a barometer CSV into UTC ms + dbar column vectors.
 %
-% Syntax:  [ts_utc_ms, p_dbar] = parsebarometercsv(path, [hints])
+% Syntax:  [ts_utc_ms, p_dbar] = parsebarometercsv(path, [hints], [sourceTzOffsetHours])
 %
 % Mirrors pyRSKtools' _parse_barometer_csv (Ruskin's CsvBarometerReader):
 %
@@ -32,6 +32,11 @@ function [ts_utc_ms, p_dbar] = parsebarometercsv(path, hints)
 %                   pressureUnits  - char, one of 'bar'/'dbar'/'kpa'/'psi'
 %                                    (case-insensitive).
 %
+%    [Optional] - sourceTzOffsetHours - scalar, OFFSET_FROM_UTC convention
+%                   (hours east of UTC, negative west). Applied ONLY to naive
+%                   timestamps (no explicit zone in the string); epoch numbers
+%                   and explicit-offset timestamps are unaffected.
+%
 % Outputs:
 %    ts_utc_ms - Column vector of UTC milliseconds (double, exact).
 %    p_dbar    - Column vector of atmospheric pressure in dbar.
@@ -41,10 +46,13 @@ function [ts_utc_ms, p_dbar] = parsebarometercsv(path, hints)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-06-11
+% Last revision: 2026-07-09
 
 if nargin < 2 || isempty(hints)
     hints = struct();
+end
+if nargin < 3
+    sourceTzOffsetHours = [];
 end
 
 % Conversion factors to dbar -- mirrors Ruskin's CsvBarometerReader.PressureUnit.
@@ -99,7 +107,7 @@ else
         % timestamp -> data row, else plain text -> header
         ok = true;
         try
-            parsetimestampms(firstField, timeFormatHint, unitKeys, unitFactors);
+            parsetimestampms(firstField, timeFormatHint, sourceTzOffsetHours);
         catch
             ok = false;
         end
@@ -174,7 +182,7 @@ for k = 1:n
 
     rawTs = strtrim(row{timeCol});
     try
-        tsMs = parsetimestampms(rawTs, timeFormatHint, unitKeys, unitFactors);
+        tsMs = parsetimestampms(rawTs, timeFormatHint, sourceTzOffsetHours);
     catch ME
         RSKerror(sprintf('Cannot parse timestamp ''%s'' (row %d) in %s: %s', ...
                  rawTs, rowNum, path, ME.message));
@@ -295,9 +303,14 @@ end
 
 
 %% ------------------------------------------------------------------------
-function ms = parsetimestampms(value, timeFormatHint, unitKeys, unitFactors) %#ok<INUSD>
+function ms = parsetimestampms(value, timeFormatHint, defaultTzOffsetHours)
     % Parse one CSV timestamp field into epoch UTC milliseconds, mirroring
-    % Ruskin's CsvBarometerReader.parseTimestamp.
+    % Ruskin's CsvBarometerReader.parseTimestamp. A field with no explicit
+    % timezone is interpreted in the source timezone (defaultTzOffsetHours,
+    % OFFSET_FROM_UTC convention) when supplied, otherwise UTC.
+    if nargin < 3
+        defaultTzOffsetHours = [];
+    end
     trimmed = strtrim(value);
 
     if isnumerictimestamp(trimmed)
@@ -317,6 +330,10 @@ function ms = parsetimestampms(value, timeFormatHint, unitKeys, unitFactors) %#o
         % parsed value is naive; treat as UTC (matches Ruskin's naive->UTC).
         try
             dt = datetime(trimmed, 'InputFormat', timeFormatHint, 'TimeZone', 'UTC');
+            % Format-hinted values are naive; shift by the source offset if given.
+            if ~isempty(defaultTzOffsetHours)
+                dt = dt - minutes(defaultTzOffsetHours * 60);
+            end
         catch
             dt = NaT;
         end
@@ -324,7 +341,7 @@ function ms = parsetimestampms(value, timeFormatHint, unitKeys, unitFactors) %#o
             error('Timestamp ''%s'' does not match timeFormat ''%s''.', value, timeFormatHint);
         end
     else
-        dt = parseisotimestamp(trimmed);
+        dt = parseisotimestamp(trimmed, defaultTzOffsetHours);
         if isnat(dt)
             error(['Timestamp ''' value ''' is neither an epoch number nor ' ...
                    'ISO 8601 (yyyy-MM-dd[T ]HH:mm:ss[.fffffffff][+/-HH:MM|Z])']);
@@ -336,11 +353,15 @@ end
 
 
 %% ------------------------------------------------------------------------
-function dt = parseisotimestamp(str)
+function dt = parseisotimestamp(str, defaultTzOffsetHours)
     % Flexible ISO 8601, mirroring Ruskin's FLEXIBLE_DATETIME formatter:
     % yyyy-MM-dd + ('T' or ' ') + HH:mm:ss + optional .fraction (1-9 digits) +
-    % optional offset (+/-HH:MM or Z). Naive datetimes are taken as UTC. Slash
-    % dates are NOT supported. Returns NaT when the string does not match.
+    % optional offset (+/-HH:MM or Z). A string with an explicit offset uses it;
+    % a naive string uses defaultTzOffsetHours (OFFSET_FROM_UTC convention) when
+    % given, otherwise UTC. Slash dates are NOT supported; NaT on no match.
+    if nargin < 2
+        defaultTzOffsetHours = [];
+    end
     dt = NaT('TimeZone', 'UTC');
 
     pat = '^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})?$';
@@ -364,7 +385,16 @@ function dt = parseisotimestamp(str)
     end
 
     offsetStr = tok{8};
-    if isempty(offsetStr) || strcmp(offsetStr, 'Z')
+    if isempty(offsetStr)
+        % No explicit tz: interpret in the source timezone when an offset was
+        % supplied (hours east of UTC, negative west), otherwise UTC.
+        tz = 'UTC';
+        if ~isempty(defaultTzOffsetHours)
+            offsetMinutes = defaultTzOffsetHours * 60;
+        else
+            offsetMinutes = 0;
+        end
+    elseif strcmp(offsetStr, 'Z')
         tz = 'UTC';
         offsetMinutes = 0;
     else

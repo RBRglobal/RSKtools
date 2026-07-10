@@ -272,16 +272,23 @@ classdef test_rsk_read < matlab.unittest.TestCase
 
         function test_open_read_without_deployment_metadata(testCase)
         % RSKTOOLS-477: a v3.2.0 file with no deployment/epoch metadata and an empty
-        % firmwareType (e.g. a Mensor barometer reference export) must open and read,
+        % firmwareType (a Mensor barometer reference export) must open and read,
         % not crash in readpowertable nor read 0 samples. Skipped unless the fixture
         % is present (pulled from rsk-files).
-            f = fullfile(testCase.RSK_DIR, 'mensor_41000CAM_Barometer.rsk');
+            f = fullfile(testCase.RSK_DIR, 'EPd_baro_3.2.0_no_deployment.rsk');
             testCase.assumeTrue(isfile(f), ...
-                'mensor_41000CAM_Barometer.rsk not present (rsk-files fixture).');
+                'EPd_baro_3.2.0_no_deployment.rsk not present (rsk-files fixture).');
             rsk = RSKopen(f);
             rsk = RSKreaddata(rsk);
             testCase.verifyGreaterThan(size(rsk.data.values, 1), 0, ...
                 'Data should be read from a file with no deployment/epoch metadata.');
+            % RSKTOOLS-482: deriving sea pressure on such a file (no ATMOSPHERE
+            % parameter) must fall back to the default atmospheric pressure, not
+            % crash in getatmosphericpressure.
+            rsk = RSKderiveseapressure(rsk);
+            SPcol = getchannelindex(rsk, 'Sea Pressure');
+            testCase.verifyTrue(any(isfinite(rsk.dataArrays{1}.values(:, SPcol))), ...
+                'Sea pressure should be finite (default patm) on a no-ATMOSPHERE file.');
         end
 
     end
