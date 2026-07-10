@@ -73,3 +73,8 @@ RSKcorrecttempADCcal
 ====================================
 
 .. autofunction:: RSKcorrecttempADCcal
+
+RSKinairO2calibration
+====================================
+
+.. autofunction:: RSKinairO2calibration

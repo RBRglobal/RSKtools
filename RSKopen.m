@@ -11,6 +11,10 @@ function RSK = RSKopen(fname, varargin)
 % contains less than 40960 samples per channel. It is a downsample of the
 % full range of data, for a quick review of the original data.
 %
+% Files that lack deployment/epoch metadata are opened with a wide default
+% time window (and a warning) so their data can still be read. When a
+% barometer table is present in the file, it is read in as well.
+%
 % Requires a working mksqlite library. We have included a couple of
 % versions here for Windows (32/64 bit), Linux (64 bit) and Mac (64 bit),
 % but you might need to compile another version.  The mksqlite-src
@@ -39,7 +43,7 @@ function RSK = RSKopen(fname, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2025-04-10
+% Last revision: 2026-07-09
 
 
 rsksettings = RSKsettings;

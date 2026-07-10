@@ -183,7 +183,7 @@ else
     unit = RSK.channels(chanCol).units;
 end
 logdata = logentrydata(RSK, profile, direction);
-logentry = sprintf('Schedule %s binned with respect to %s using [%s] boundaries with %s %s bin size on %s.', num2str(scheduleId) , binBy, num2str(boundary), num2str(binSize), unit, logdata);
+logentry = sprintf('Binned with respect to %s using [%s] boundaries with %s %s bin size on %s%s.', binBy, num2str(boundary), num2str(binSize), unit, logdata, scheduletag(RSK, scheduleId));
 RSK = RSKappendtolog(RSK, logentry);
 
 RSK = sortdataid(RSK);

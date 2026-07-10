@@ -9,7 +9,9 @@ function RSKprintchannels(RSK)
 %    [Required] - RSK - Input RSK structure
 %
 % Outputs:
-%    Printed channel names and units in MATLAB command window
+%    Printed to the MATLAB command window: the instrument model, serial ID,
+%    and sampling period, followed by a table of the channel index, name, and
+%    unit (with a plain-text unit column when available).
 %
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com

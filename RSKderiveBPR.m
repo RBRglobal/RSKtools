@@ -197,7 +197,7 @@ for k=1:n_paros,
       RSK.dataArrays{scheduleId}.values(:,BPRPrescol) = pres;
       RSK.dataArrays{scheduleId}.values(:,BPRTempcol) = temp;
 
-      logentry = sprintf('BPR temperature and pressure for schedule %d derived from period data.', scheduleId);
+      logentry = sprintf('BPR temperature and pressure%s derived from period data.', scheduletag(RSK, scheduleId));
       RSK = RSKappendtolog(RSK, logentry);
     end
     % remember this sensor's derived columns so every sensor (not just the

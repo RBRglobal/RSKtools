@@ -13,10 +13,11 @@ function RSK2CSV(RSK, varargin)
 % 'u' to indicate whether the sample is part of the downcast or
 % upcast, respectively.
 %    
-% Note: The header also includes entries for station metadata,
-% although as of RSKtools v2.2.0 these must be populated by the user.
-% In future versions of RSKtools some of these fields may be filled
-% automatically using, for example, Ruskin annotations.
+% Note: The header also includes entries for station metadata (cruise,
+% station, latitude, longitude, depth, date, weather, crew, and comment).
+% These are filled automatically from the station data attached to the RSK
+% structure, for example from Ruskin annotations or from RSKaddstationdata.
+% Any field without a value is written as an empty entry.
 %
 % Below is an example of a CSV file created with RSK2CSV:
 %
@@ -25,7 +26,7 @@ function RSK2CSV(RSK, varargin)
 % //Instrument model firmware and serialID: RBRmaestro 12.03 80217
 % //Sample period: 0.167 second
 % //Processing history:
-% ///Users/RZhang/code/rsk_files/080217_20150919_1417.rsk opened using RSKtools v2.1.0.
+% ///Users/RZhang/code/rsk_files/080217_20150919_1417.rsk opened using RSKtools v3.8.0.
 % //Sea pressure calculated using an atmospheric pressure of 10.1325 dbar.
 % //Cruise:
 % //Station:
@@ -36,7 +37,7 @@ function RSK2CSV(RSK, varargin)
 % //Date:
 % //Weather:
 % //Crew:
-% //Comment: Hey Jude
+% //Comment: Processed with RSKtools
 % 
 % //Time(yyyy-mm-dd HH:MM:ss.FFF),  Conductivity(mS/cm),   Pressure(dbar),   Dissolved_O2(%)     
 % 2015-09-19 08:32:16.000,           34.6058,           12.6400,          694.7396
@@ -167,11 +168,7 @@ for i = 1:numel(schedule_list)
     % RSKreaddata, one CSV file is saved, when it comes from RSKreadprofiles,
     % multiple CSV files are saved.
     [~,inputfilename,~] = fileparts(RSK.toolSettings.filename);
-    if RSK.scheduleNumber >1
-        filename = ([inputfilename '_schedule' num2str(scheduleId) '.csv']); 
-    else
-        filename = ([inputfilename '.csv']); 
-    end
+    filename = ([inputfilename schedulefilenametag(RSK, scheduleId) '.csv']);
     nchannels = length(channels);
     fmt_time = 'yyyy-mm-dd HH:MM:ss.FFF';
     channel_name_unit = strcat(RBR.channelnames, {'('}, RBR.channelunits, {'),   '});
@@ -218,12 +215,8 @@ for i = 1:numel(schedule_list)
         end
         
         % File name added with 'profile#' when rsk has profiles
-        if isProfile           
-            if RSK.scheduleNumber >1
-                filename = ([inputfilename '_schedule' num2str(scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']); 
-            else
-                filename = ([inputfilename, '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']); 
-            end
+        if isProfile
+            filename = ([inputfilename schedulefilenametag(RSK, scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.csv']);
         end
 
         fid = fopen([outputdir filesep filename],'w');

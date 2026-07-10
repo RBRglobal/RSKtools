@@ -1,14 +1,135 @@
-div.document {
-    margin: 30px 5% 0px 5%;
+/* =============================================================================
+   RBR RSKtools documentation — restyle to RBR's Visual Style Guide, on Furo
+   (RSKTOOLS-478; Confluence MRK "Visual style guide").
+     Palette : red #BA0C2F · dark gray #464646 · light gray #D3D3D3 ·
+               near-black #27251F · white
+     Type    : Frutiger LT Std (brand) with a Source Sans 3 humanist-sans web
+               fallback; IBM Plex Mono for code.  Body ≈ 16px (accessibility).
+   Content is unchanged; this is presentation only.
+   ============================================================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+body {
+  --rbr-red: #BA0C2F;
+  --rbr-darkgray: #464646;
+  --rbr-lightgray: #D3D3D3;
+  --rbr-nearblack: #27251F;
+  --rbr-radius: 6px;
 }
 
-div.sphinxsidebar {
-    max-height: 100%;
-    overflow-y: auto;
-    margin-bottom: 60px;
-}
+/* ---- Base ----------------------------------------------------------------- */
+body { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.content, article { line-height: 1.65; }
+/* body copy in brand dark gray; headings/strong stay near-black */
+article p, article li, article dd { color: var(--color-foreground-secondary); }
 
-div.sphinxsidebar input {
-    width: 160px;
-    margin-bottom: 50px;
+/* ---- Headings (Frutiger 55 Roman → medium weight, near-black) ------------- */
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+  color: var(--color-foreground-primary);
+  letter-spacing: -0.005em;
 }
+h1 {
+  font-size: 2.15rem;
+  font-weight: 700;
+  padding-bottom: 0.3em;
+  margin-bottom: 0.75em;
+  border-bottom: 2px solid var(--rbr-red);
+}
+h2 { font-size: 1.55rem; margin-top: 2em; }
+h3 { font-size: 1.25rem; margin-top: 1.6em; }
+
+/* ---- Sidebar / brand ------------------------------------------------------ */
+.sidebar-logo { max-width: 58%; }
+.sidebar-brand-text { font-weight: 700; color: var(--rbr-red); }
+.sidebar-tree .current-page > .reference { font-weight: 600; }
+
+/* ---- Links: brand red, underline on hover --------------------------------- */
+article a, .toc-tree a {
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.18s ease;
+}
+article a:hover, .toc-tree a:hover { border-bottom-color: currentColor; }
+
+/* ---- Inline code: neutral light-gray (keeps red as the sole accent) ------- */
+code.literal {
+  background: rgba(211, 211, 211, 0.30);
+  color: var(--color-foreground-primary);
+  border: 1px solid var(--color-background-border);
+  padding: 0.05em 0.4em;
+  border-radius: var(--rbr-radius);
+  font-size: 0.86em;
+}
+body[data-theme="dark"] code.literal { background: rgba(211, 211, 211, 0.10); }
+
+/* ---- Code blocks ---------------------------------------------------------- */
+.highlight {
+  border: 1px solid var(--color-background-border);
+  border-radius: var(--rbr-radius);
+}
+div.highlight pre { padding: 0.95rem 1.1rem; line-height: 1.5; }
+
+/* ---- autodoc API entries (Python + MATLAB domains) ------------------------
+   Group each member as ONE cohesive card so the signature and its description
+   share a single left edge. Furo's native definition-list indent puts the
+   signature (dt) and description (dd) on different left margins, which looks
+   misaligned once the signature is given a background; the card fixes that. */
+dl.py, dl.mat {
+  margin: 1.5rem 0;
+  margin-left: 0;
+  padding: 0;
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-background-border);
+  border-left: 3px solid var(--rbr-red);
+  border-radius: 0 var(--rbr-radius) var(--rbr-radius) 0;
+}
+dl.py > dt.sig,
+dl.mat > dt.sig,
+dl.mat > dt[id] {
+  margin: 0;
+  padding: 0.55rem 0.95rem;
+  text-indent: 0;           /* cancel Furo's hanging indent (it mis-pulled the 1st line) */
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-background-border);
+}
+dl.py > dd,
+dl.mat > dd {
+  margin: 0 !important;     /* beat Furo's dl[class]:not(...) 2rem dd indent */
+  padding: 0.7rem 0.95rem;
+}
+dl.py dt.sig .sig-name,
+dl.mat dt .sig-name,
+dl.mat dt .descname { color: var(--rbr-red); font-weight: 600; }
+
+/* ---- Admonitions ---------------------------------------------------------- */
+.admonition, div.admonition { border-radius: var(--rbr-radius); }
+
+/* ---- Tables: light-gray header, near-black text, brand-red base rule ------ */
+table.docutils {
+  border: 1px solid var(--color-background-border);
+  border-radius: var(--rbr-radius);
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
+}
+table.docutils thead th {
+  background: rgba(211, 211, 211, 0.35);
+  color: var(--color-foreground-primary);
+  font-weight: 600;
+  border-bottom: 2px solid var(--rbr-red);
+}
+table.docutils td, table.docutils th { border-color: var(--color-background-border); }
+
+/* ---- Code highlighting: don't bold numeric literals ----------------------- */
+.highlight .m,
+.highlight .mi, .highlight .mf, .highlight .mh,
+.highlight .mo, .highlight .mb, .highlight .il { font-weight: normal; }
+
+/* ---- Remove the per-heading permalink (¶) anchors ------------------------- */
+.headerlink { display: none; }
+
+/* The footer theme attribution is removed physically via the
+   _templates/page.html footer-block override (RSKTOOLS-478); no CSS needed. */

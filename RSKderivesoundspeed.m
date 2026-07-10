@@ -112,7 +112,7 @@ for sindex = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:,SScol) = SS;
     end
 
-    logentry = sprintf('Speed of sound for schedule %d derived using %s method.', scheduleId, soundSpeedAlgorithm);
+    logentry = sprintf('Speed of sound%s derived using %s method.', scheduletag(RSK, scheduleId), soundSpeedAlgorithm);
     RSK = RSKappendtolog(RSK, logentry);
 end
 

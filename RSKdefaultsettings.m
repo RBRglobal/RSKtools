@@ -11,7 +11,7 @@ function rsksettings = RSKdefaultsettings
 % Website: www.rbr-global.com
 % Last revision: 2025-02-27
 
-rsksettings.RSKtoolsVersion = '3.7.0';
+rsksettings.RSKtoolsVersion = '3.8.0';
 rsksettings.seawaterLibrary = 'TEOS-10'; 
 rsksettings.latitude = 45;
 rsksettings.atmosphericPressure = 10.1325;

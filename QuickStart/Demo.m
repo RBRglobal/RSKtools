@@ -1,8 +1,7 @@
 %% RSKtools Demo
-% Welcome to the RSKtools demo. This script mirrors the
-% |pyRSKtools_demo.ipynb| notebook used by the Python toolbox so users can
-% follow the same flow in MATLAB. For more detailed documentation, please
-% refer to <https://docs-static.rbr-global.com/rsktools/>.
+% Welcome to the RSKtools demo. This script is a guided tour of common
+% RSKtools workflows. For more detailed documentation, please
+% refer to <https://docs.rbr-global.com/rsktools/>.
 %
 % If you have any questions or want to request new features, contact us at
 % support@rbr-global.com.
@@ -128,7 +127,7 @@ figure; RSKplotTS(rsk, 'pressureThreshold', 5);   % only points with sea pressur
 %% Derive functions
 % Derive functions compute quantities from measured channels. A few common
 % ones are shown below; for a full list see the
-% <https://docs-static.rbr-global.com/rsktools/ on-line manual>.
+% <https://docs.rbr-global.com/rsktools/ on-line manual>.
 
 rsk = RSKderiveseapressure(rsk);     % sea pressure
 rsk = RSKderivesalinity(rsk);        % practical salinity

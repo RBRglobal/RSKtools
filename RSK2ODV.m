@@ -33,9 +33,9 @@ function RSK2ODV(RSK, varargin)
 % // Firmware=12.03
 % // Serial=80217
 % //Processing history:
-% ///Users/RZhang/code/rsk_files/080217_20150919_1417.rsk opened using RSKtools v2.3.0.
+% ///Users/RZhang/code/rsk_files/080217_20150919_1417.rsk opened using RSKtools v3.8.0.
 % //Sea pressure calculated using an atmospheric pressure of 10.1325 dbar.
-% //Comment: Hey Jude
+% //Comment: Processed with RSKtools
 % 
 % Cruise	Station	Type	yyyy-mm-ddTHH:MM:ss.FFF	Longitude[degrees_east]	Latitude [degrees_north]	Bot. Depth [m]	Conductivity[mS/cm]	Pressure[dbar]	Dissolved_O2[%]	Cast_direction	
 % C1	S1	C	2015-09-19T08:59:05.000	0.0	0.0	0.0	34.2349	79.0907	472.6810	d
@@ -170,11 +170,7 @@ for i = 1:numel(schedule_list)
     % RSKreaddata, one txt file is saved, when it comes from RSKreadprofiles,
     % multiple txt files are saved.
     [~,inputfilename,~] = fileparts(RSK.toolSettings.filename);
-    if RSK.scheduleNumber >1
-        filename = ([inputfilename '_schedule' num2str(scheduleId) '.txt']); 
-    else
-        filename = ([inputfilename '.txt']); 
-    end
+    filename = ([inputfilename schedulefilenametag(RSK, scheduleId) '.txt']);
     nchannels = length(channels);
     fmt_time = 'yyyy-mm-ddTHH:MM:ss.FFF';
     channel_name_unit = strcat(RBR.channelnames, {'['}, RBR.channelunits, {']'});
@@ -267,12 +263,8 @@ for i = 1:numel(schedule_list)
         end
         
         % File name added with 'profile#' when rsk has profiles
-        if isProfile           
-            if RSK.scheduleNumber >1
-                filename = ([inputfilename '_schedule' num2str(scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.txt']); 
-            else
-                filename = ([inputfilename, '_profile' num2str(data(castidx).profilenumber, '%04d') '.txt']); 
-            end
+        if isProfile
+            filename = ([inputfilename schedulefilenametag(RSK, scheduleId) '_profile' num2str(data(castidx).profilenumber, '%04d') '.txt']);
         end
 
         fid = fopen([outputdir filesep filename],'w');

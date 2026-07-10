@@ -32,7 +32,7 @@ function [RSK] = RSKderivesigma(RSK, varargin)
 %
 % Note: When geographic information are both available from optional inputs
 % and RSK.data structure, the optional inputs will override. The inputs
-% latitude/longitude must be either a single value of vector of the same
+% latitude/longitude must be either a single value or vector of the same
 % length of RSK.data.
 %
 % Inputs:
@@ -135,13 +135,13 @@ function [RSK] = RSKderivesigma(RSK, varargin)
 
             if isvector(latitude) && length(latitude) > 1
                 if  length(data.tstamp) ~= length(latitude)
-                    RSKerror('Length of RSK data in schedule %d samples and input latitude do not match, please shape input latitude..',scheduleId)
+                    RSKerror('Length of RSK data%s and input latitude do not match, please shape input latitude.', scheduletag(RSK, scheduleId, 'in'))
                 end
             end
 
             if isvector(longitude) && length(longitude) > 1
                 if  length(data.tstamp) ~= length(longitude)
-                    RSKerror('Length of RSK data in schedule %d samples and input longitude do not match, please shape input longitude..',scheduleId)
+                    RSKerror('Length of RSK data%s and input longitude do not match, please shape input longitude.', scheduletag(RSK, scheduleId, 'in'))
                 end
             end
 
@@ -169,7 +169,7 @@ function [RSK] = RSKderivesigma(RSK, varargin)
             RSK.dataArrays{scheduleId}(ndx).values(:, DAcol) = DA;
         end
 
-        logentry = sprintf('Potential density anomaly for schedule %d derived using %s library.', scheduleId, seawaterLibrary);
+        logentry = sprintf('Potential density anomaly%s derived using %s library.', scheduletag(RSK, scheduleId), seawaterLibrary);
         RSK = RSKappendtolog(RSK, logentry);
 
     end

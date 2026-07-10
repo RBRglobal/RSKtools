@@ -127,13 +127,19 @@ function RSK = readstandardtablesv300(RSK)
     RSK = removenonmarinechannels(RSK);
     RSK = renamechannels(RSK);
 
-    % read epoch table 
+    % read epoch table
     RSK.epochs = doSelect(RSK, 'select id as deploymentID,startTime/1.0 as startTime, endTime/1.0 as endTime from dataset');
-    if ~isempty(RSK.epochs)
+    % A file with no deployment metadata (e.g. a barometer reference export) has a
+    % dataset row whose startTime/endTime are NULL, so RSK.epochs exists but its
+    % times are empty. Fall back to the wide default window in that case too -- not
+    % only when the dataset row is absent -- otherwise RSKreaddata's time-window
+    % filter reads nothing (RSKTOOLS-477).
+    if ~isempty(RSK.epochs) && ~isempty(RSK.epochs.startTime) && ~isempty(RSK.epochs.endTime)
         RSK.epochs.startTime = rsktime2datenum(RSK.epochs.startTime);
         RSK.epochs.endTime = rsktime2datenum(RSK.epochs.endTime);
     else
-        RSK.epochs = struct('startTime', datenum(2000,1,1,0,0,0),'endTime', datenum(2100,1,1,0,0,0));  
+        RSKwarning('This RSK has no valid deployment/epoch start/end time; reading the entire table. Pass explicit t1/t2 to RSKreaddata to bound the read.');
+        RSK.epochs = struct('startTime', datenum(1970,1,1,0,0,0),'endTime', datenum(2200,1,1,0,0,0));
     end
 
     % read schedule table
@@ -207,7 +213,7 @@ function RSK = readstandardtablesv300(RSK)
     %% Nested function reading power table
     function RSK = readpowertable(RSK)
         if ~isempty(doSelect(RSK, 'SELECT name FROM sqlite_master WHERE type="table" AND name="power"')) && ...
-        ~isempty(RSK.instruments) && isfield(RSK.instruments, 'firmwareType') && RSK.instruments.firmwareType > 103;
+        ~isempty(RSK.instruments) && isfield(RSK.instruments, 'firmwareType') && ~isempty(RSK.instruments.firmwareType) && RSK.instruments.firmwareType > 103;
             RSK.power = doSelect(RSK, 'select * from power'); 
             if ~isempty(RSK.power) && RSK.power.internalBatteryType == -1; 
                 RSK.power = rmfield(RSK.power, {'internalBatteryType','internalBatteryCapacity','internalEnergyUsed'}); 

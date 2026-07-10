@@ -17,12 +17,12 @@ function RSK = RSKcorrectTM(RSK, varargin)
 % References:
 %    Lueck, R. G., 1990: Thermal inertia of conductivity cells: Theory.  
 %           J. Atmos. Oceanic Technol., 7, pp. 741 - 755.
-%           https://doi.org/10.1175/1520-0426(1990)007<0741:TIOCCT>2.0.CO;2    
+%           https://doi.org/10.1175/1520-0426%281990%29007%3C0741:TIOCCT%3E2.0.CO;2
 %
 %    Lueck, R. G. and J. J. Picklo, 1990: Thermal inertia of conductivity 
 %           cells: Observations with a Sea-Bird cell. J. Atmos. Oceanic 
 %           Technol., 7, pp. 756 - 768.  
-%           https://doi.org/10.1175/1520-0426(1990)007<0756:TIOCCO>2.0.CO;2
+%           https://doi.org/10.1175/1520-0426%281990%29007%3C0756:TIOCCO%3E2.0.CO;2
 %
 % Inputs: 
 %   [Required] - RSK - Structure containing the logger data.
@@ -131,7 +131,7 @@ if visualize ~= 0
     end
 end 
 
-logentry = ['Schedule ' num2str(scheduleId) ' thermal mass correction applied to conductivity with alpha = ' num2str(alpha) ', beta = ' num2str(beta) ' s^-1, and gamma = ' num2str(gamma) '.'];
+logentry = ['Thermal mass correction applied to conductivity' scheduletag(RSK, scheduleId) ' with alpha = ' num2str(alpha) ', beta = ' num2str(beta) ' s^-1, and gamma = ' num2str(gamma) '.'];
 RSK = RSKappendtolog(RSK, logentry);
     
 %% Nested Functions

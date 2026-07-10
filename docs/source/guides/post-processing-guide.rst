@@ -320,14 +320,6 @@ We recommend reading the:
 
 * :doc:`RSKtools getting started guide </guides/getting-started-guide>` for an introduction on how to open an RSK file, make plots, and access the data.
 
-About this document
-===================
-
-The full source code for this documentation is located in the ``docs`` directory of the repository.
-All documentation is built and generated using `Sphinx`_ with the `sphinxcontrib-matlabdomain`_ extension.
-
 .. _Youtube: https://www.youtube.com/watch?v=uJXh5wV_2NE
 .. _PDF: https://rbr-global.com/wp-content/uploads/2020/05/6.-2020-05-06-RBR-Webinar-CTD-Dyn.-Corr.pdf
 .. _TEOS-10 GSW: https://teos-10.org/
-.. _Sphinx: https://www.sphinx-doc.org/en/master/
-.. _sphinxcontrib-matlabdomain: https://github.com/sphinx-contrib/matlabdomain

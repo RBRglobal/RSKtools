@@ -3,8 +3,7 @@ function [temperatureCorrected, mask, version] = correcttempADCcal(temperature, 
 %
 % Version: 1.0.0
 %
-% Syntax:  [temperatureCorrected, mask]          = routines.correcttempADCcal(temperature, time)
-%          [temperatureCorrected, mask, version] = routines.correcttempADCcal(temperature, time)
+% Syntax:  [temperatureCorrected, mask, version] = routines.correcttempADCcal(temperature, time)
 %
 % Standalone, array-in / array-out routine (no RSK object, no file I/O). RBR
 % instruments' analogue-to-digital (A2D) converter recalibrates periodically;
@@ -40,7 +39,7 @@ function [temperatureCorrected, mask, version] = correcttempADCcal(temperature, 
 %           series) or whose interpolated proposal clamped to no change is
 %           excluded, so sum(mask) is the number of samples genuinely modified.
 %
-%    version - This routine's own semantic version, for logging.
+%    version - (Optional) This routine's own semantic version, for logging.
 %
 % If the periodic A2D self-calibration signature cannot be confirmed (the
 % instrument does not perform it, or the record is too short to verify), the

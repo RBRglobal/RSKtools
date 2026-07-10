@@ -115,7 +115,7 @@ for c = chanCol
         data(ndx).values(:,c) = out;       
     end
     logdata = logentrydata(RSK, profile, direction);
-    logentry = sprintf('Schedule %d %s filtered using a %s filter with a %1.0f sample window on %s.',scheduleId, RSK.channels(c).longName, filter, windowLength, logdata);
+    logentry = sprintf('%s filtered using a %s filter with a %1.0f sample window on %s%s.', RSK.channels(c).longName, filter, windowLength, logdata, scheduletag(RSK, scheduleId));
     RSK = RSKappendtolog(RSK, logentry);
 end
 

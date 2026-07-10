@@ -9,6 +9,19 @@ classdef test_rsk_read < matlab.unittest.TestCase
         GOLDEN_DATA_DIR = fullfile(fileparts(mfilename('fullpath')), 'rsks', 'rsktools', 'mRSKtools_data');
         MAIN_RSK = 'ful_cont_2.18.2_profiling.rsk';
         GOLDEN_RSK = 'EPd_wave_2.0.0_profiling.rsk';
+        % Fixtures scoped to the RSKTOOLS-465 barometer suite. They are not
+        % valid inputs for the generic "iterate every RSK" loops below: the
+        % Mensor source has NULL dataset bounds (RSKreaddata returns empty)
+        % and the golden carries post-processing-only content.
+        EXCLUDE_RSKS = {'RBRbarometer_partial.rsk', ...
+                        'RSK-13583-pre-barometer.rsk', ...
+                        'RSK-13583-golden.rsk', ...
+                        'baro_sl3_uncorrected_EPd_2.18.2.rsk', ...
+                        'baro_sl3_corrected_EPd_2.19.0.rsk', ...
+                        'baro_sl3_source_full_3.2.0.rsk', ...
+                        'baro_sl4_uncorrected_full_3.3.0.rsk', ...
+                        'baro_sl4_corrected_full_3.3.0.rsk', ...
+                        'baro_sl4_source_full_3.2.0.rsk'};
     end
 
     methods (Test)
@@ -41,6 +54,7 @@ classdef test_rsk_read < matlab.unittest.TestCase
 
             % --- Generic RSK tests: open every .rsk in the directory ---
             rskFiles = dir(fullfile(testCase.RSK_DIR, '*.rsk'));
+            rskFiles = rskFiles(~ismember({rskFiles.name}, testCase.EXCLUDE_RSKS));
             testCase.verifyGreaterThan(numel(rskFiles), 0, ...
                 'Test directory should contain at least one RSK file.');
 
@@ -80,6 +94,7 @@ classdef test_rsk_read < matlab.unittest.TestCase
 
             % --- Generic RSK tests: open + readdata for every RSK file ---
             rskFiles = dir(fullfile(testCase.RSK_DIR, '*.rsk'));
+            rskFiles = rskFiles(~ismember({rskFiles.name}, testCase.EXCLUDE_RSKS));
             for k = 1:numel(rskFiles)
                 fpath = fullfile(testCase.RSK_DIR, rskFiles(k).name);
                 r = RSKopen(fpath);
@@ -253,6 +268,27 @@ classdef test_rsk_read < matlab.unittest.TestCase
                 'The main fixture has 15 calibration entries.');
             testCase.verifyTrue(isfield(rsk.calibrations, 'calibrationID'), ...
                 'Each calibration entry should carry a calibrationID.');
+        end
+
+        function test_open_read_without_deployment_metadata(testCase)
+        % RSKTOOLS-477: a v3.2.0 file with no deployment/epoch metadata and an empty
+        % firmwareType (a Mensor barometer reference export) must open and read,
+        % not crash in readpowertable nor read 0 samples. Skipped unless the fixture
+        % is present (pulled from rsk-files).
+            f = fullfile(testCase.RSK_DIR, 'EPd_baro_3.2.0_no_deployment.rsk');
+            testCase.assumeTrue(isfile(f), ...
+                'EPd_baro_3.2.0_no_deployment.rsk not present (rsk-files fixture).');
+            rsk = RSKopen(f);
+            rsk = RSKreaddata(rsk);
+            testCase.verifyGreaterThan(size(rsk.data.values, 1), 0, ...
+                'Data should be read from a file with no deployment/epoch metadata.');
+            % RSKTOOLS-482: deriving sea pressure on such a file (no ATMOSPHERE
+            % parameter) must fall back to the default atmospheric pressure, not
+            % crash in getatmosphericpressure.
+            rsk = RSKderiveseapressure(rsk);
+            SPcol = getchannelindex(rsk, 'Sea Pressure');
+            testCase.verifyTrue(any(isfinite(rsk.dataArrays{1}.values(:, SPcol))), ...
+                'Sea pressure should be finite (default patm) on a no-ATMOSPHERE file.');
         end
 
     end

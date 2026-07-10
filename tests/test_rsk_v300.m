@@ -1412,7 +1412,9 @@ classdef test_rsk_v300 < matlab.unittest.TestCase
         end
 
         function test_csv_export_multischedule_has_suffix(testCase)
-        % Multi-schedule CSV should have _schedule1, _schedule2 suffixes.
+        % Multi-schedule CSV should be suffixed with the sanitized schedule
+        % label (never the numeric id). Fixture labels are 's.CTD' and 's.ODO',
+        % sanitized to 's_CTD' and 's_ODO'.
             rsk = RSKopen(fullfile(testCase.V300_DIR, testCase.V300_MULTI_RSK));
             rsk = RSKreaddata(rsk);
             RSK2CSV(rsk, 'outputdir', testCase.OutputDir);
@@ -1420,10 +1422,10 @@ classdef test_rsk_v300 < matlab.unittest.TestCase
             csvFiles = dir(fullfile(testCase.OutputDir, '*.csv'));
             testCase.verifyEqual(numel(csvFiles), 2);
             names = sort({csvFiles.name});
-            testCase.verifyTrue(contains(names{1}, '_schedule1'), ...
-                'First CSV should have _schedule1 suffix.');
-            testCase.verifyTrue(contains(names{2}, '_schedule2'), ...
-                'Second CSV should have _schedule2 suffix.');
+            testCase.verifyTrue(contains(names{1}, '_schedule_s_CTD'), ...
+                'First CSV should have _schedule_s_CTD suffix.');
+            testCase.verifyTrue(contains(names{2}, '_schedule_s_ODO'), ...
+                'Second CSV should have _schedule_s_ODO suffix.');
         end
 
         %% ===== Multi-Schedule Data Integrity =====

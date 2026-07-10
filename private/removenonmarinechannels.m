@@ -36,7 +36,17 @@ isBPR = isfield(RSK,'instruments') && isfield(RSK.instruments,'model') && strncm
 
 if ~strcmpi(RSK.dbInfo(end).type, 'EPdesktop') && ~isCoda && isfield(RSK,'instrumentChannels')     
     instrumentChannels = RSK.instrumentChannels;
-    if isfield(instrumentChannels,'channelStatus')              
+    if isfield(instrumentChannels,'channelStatus')
+        % Preserve the full (unfiltered) instrumentChannels before dropping hidden/
+        % derived channels, so RSKreaddata can build the hidden/derived column mask
+        % against the complete set of data-table columns. Without this, the pre-3.0.0
+        % ("full"/EPdesktop) read path had no unfiltered copy and RSKreaddata masked
+        % with the already-filtered list, silently dropping trailing data columns and
+        % shifting every channel after a hidden one. readstandardtablesv300 also saves
+        % this; guard so we never overwrite a copy already taken.
+        if ~isfield(RSK, 'instrumentChannels_unfiltered')
+            RSK.instrumentChannels_unfiltered = RSK.instrumentChannels;
+        end
         isDerived = logical(bitget([instrumentChannels.channelStatus],3)); % Check the 4th bit (0x04)
         isHidden = logical(bitget([instrumentChannels.channelStatus],1)); % Check the 2nd bit (0x01)
         if RSK.toolSettings.readHiddenChannels || isBPR

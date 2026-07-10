@@ -167,7 +167,7 @@ for j=1:nbpr,
         RSK.dataArrays{scheduleId}.values(:,pcor_col) = bpr_corr;
         RSK.dataArrays{scheduleId}.values(:,drift_col) = pcorr;
 
-        logentry = sprintf('BPR pressure(s) for schedule %d corrected for drift using barometer readings.', scheduleId);
+        logentry = sprintf('BPR pressure(s)%s corrected for drift using barometer readings.', scheduletag(RSK, scheduleId));
         RSK = RSKappendtolog(RSK, logentry);
     end
     % remember this sensor's derived columns so every sensor (not just the

@@ -32,7 +32,7 @@ function [RSK] = RSKderivetheta(RSK, varargin)
 %
 % Note: When geographic information are both available from optional inputs
 % and RSK.data structure, the optional inputs will override. The inputs
-% latitude/longitude must be either a single value of vector of the same
+% latitude/longitude must be either a single value or vector of the same
 % length of RSK.data.
 %
 % Inputs:
@@ -137,13 +137,13 @@ for i = 1:numel(data_list)
 
         if isvector(latitude) && length(latitude) > 1
             if  length(data.tstamp) ~= length(latitude)
-                RSKerror('Length of RSK data in schedule %d samples and input latitude do not match, please shape input latitude..',scheduleId)
+                RSKerror('Length of RSK data%s and input latitude do not match, please shape input latitude.', scheduletag(RSK, scheduleId, 'in'))
             end
         end
 
         if isvector(longitude) && length(longitude) > 1
             if  length(data.tstamp) ~= length(longitude)
-                RSKerror('Length of RSK data in schedule %d samples and input longitude do not match, please shape input longitude..',scheduleId)
+                RSKerror('Length of RSK data%s and input longitude do not match, please shape input longitude.', scheduletag(RSK, scheduleId, 'in'))
             end
         end
 
@@ -164,7 +164,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:,PTcol) = PT;
     end
 
-    logentry = sprintf('Potential temperature for schedule %d derived using %s library.', scheduleId, seawaterLibrary);
+    logentry = sprintf('Potential temperature%s derived using %s library.', scheduletag(RSK, scheduleId), seawaterLibrary);
     RSK = RSKappendtolog(RSK, logentry);
 
 end

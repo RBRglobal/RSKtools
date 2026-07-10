@@ -132,7 +132,7 @@ for c = chanCol
     end     
 end
 
-logentry = sprintf(['Schedule %s Zero-order hold corrected for ' repmat('%s ', 1, length(channels)) 'channel.' ' Hold points were treated with %s.'],num2str(scheduleId), channels{:}, action);
+logentry = sprintf(['Zero-order hold corrected for ' repmat('%s ', 1, length(channels)) 'channel%s.' ' Hold points were treated with %s.'], channels{:}, scheduletag(RSK, scheduleId), action);
 RSK = RSKappendtolog(RSK, logentry);
 
     %% Nested Functions
