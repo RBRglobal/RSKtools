@@ -42,8 +42,8 @@ longName = p.Results.longName;
 units = p.Results.units;
 unitsPlainText = p.Results.unitsPlainText;
 
-if isempty(shortName) || isempty(longName) || isempty(units)
-    RSKwarning('Please specify channel shortName, channel longName, and units.')
+if isempty(shortName) || isempty(longName)
+    RSKwarning('Please specify channel shortName and channel longName.')
     return
 end
 
