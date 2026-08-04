@@ -70,6 +70,35 @@ classdef test_rsk_other < matlab.unittest.TestCase
                 'New channel data column should be all ones.');
         end
 
+        function test_RSKaddchannel_empty_unit(testCase)
+        % Adding a channel with an empty-string unit must
+        % succeed and store the unit as '' (previously the empty unit was
+        % rejected by addchannelmetadata, so the channel was never added
+        % and a downstream "no such channel" error fired).
+            rsk = RSKopen(testCase.MATLAB_RSK);
+            rsk = RSKreaddata(rsk);
+
+            nSamples = size(rsk.data.values, 1);
+            newdata.values = ones(nSamples, 1);
+            rsk = RSKaddchannel(rsk, 'data', newdata, ...
+                                'channel', 'Practical Salinity', 'unit', '');
+
+            % Verify channel appears in rsk.channels
+            channelNames = {rsk.channels.longName};
+            testCase.verifyTrue(ismember('Practical Salinity', channelNames), ...
+                'Practical Salinity channel should be added even with an empty unit.');
+
+            % Verify the empty unit is stored as an empty char
+            idx = getchannelindex(rsk, 'Practical Salinity');
+            testCase.verifyTrue( ...
+                ischar(rsk.channels(idx).units) && isempty(rsk.channels(idx).units), ...
+                'Empty unit should be stored as an empty char.');
+
+            % Verify data column matches
+            testCase.verifyEqual(rsk.data.values(:, idx), ones(nSamples, 1), ...
+                'New channel data column should be all ones.');
+        end
+
         function test_RSKprintchannels(testCase)
         % Verify RSKprintchannels output contains expected channel names.
             rsk = RSKopen(testCase.MATLAB_RSK);

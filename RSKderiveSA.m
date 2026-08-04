@@ -122,7 +122,7 @@ for i = 1:numel(data_list)
         RSK.dataArrays{scheduleId}(ndx).values(:,SAcol) = SA;
     end
 
-logentry = sprintf('Absolute salinity%s derived using TEOS-10 GSW toolbox.', scheduletag(RSK, scheduleId));
+logentry = sprintf('Absolute Salinity%s derived using TEOS-10 GSW toolbox.', scheduletag(RSK, scheduleId));
 RSK = RSKappendtolog(RSK, logentry);
 
 end

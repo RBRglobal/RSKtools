@@ -16,7 +16,7 @@ function [RSK] = RSKaddchannel(RSK, varargin)
 %                        data must be a 1xN array of structures of where 
 %                        N = length(RSK.data).
 % 
-%    [Optional] -  channel - name of the added channel, default is 'unknown'
+%    [Optional] - channel - name of the added channel, default is 'unknown'
 %
 %                 unit - unit of the added channel, default is 'unknown'
 %
@@ -32,6 +32,17 @@ function [RSK] = RSKaddchannel(RSK, varargin)
 %
 % Outputs:
 %    RSK - Updated structure containing the new channel.
+%
+% Example:
+%    rsk = RSKopen('file.rsk');
+%    rsk = RSKreaddata(rsk);
+%
+%    % Add a Practical Salinity channel from externally computed values.
+%    % The unit may be left as an empty string ('') when it is unknown.
+%    data.values = salinity;
+%    rsk = RSKaddchannel(rsk, 'data', data, 'channel', 'Practical Salinity', 'unit', '');
+%
+% See also: RSKcreate, RSKderivesalinity.
 %
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
@@ -83,7 +94,12 @@ end
 RSK.dataArrays{scheduleId} = temp;
 RSK = appendnanchannel(RSK, scheduleId, Ncol);
 RSK.data = RSK.dataArrays{1};
-logentry = [channel ' (' unit ') added to the data table by RSKaddchannel' scheduletag(RSK, scheduleId)];
+if isempty(unit)
+    unitText = '';
+else
+    unitText = [' (' unit ')'];
+end
+logentry = [channel unitText ' added to the data table by RSKaddchannel' scheduletag(RSK, scheduleId) '.'];
 RSK = RSKappendtolog(RSK, logentry);
 
 end
