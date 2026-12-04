@@ -28,7 +28,7 @@ function RSK = deriveO2saturation(RSK,varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-06-01
+% Last revision: 2026-12-04
 
 p = inputParser;
 addRequired(p, 'RSK', @isstruct);
@@ -113,13 +113,16 @@ function oxsat = con2sat_GG(oxcon, temp, sal, unit)
     % micro sign (e.g. 'µmol/L'); normalise it (micro -> 'u', lower case)
     % before matching so it is recognised like the ASCII 'umol/l'.
     unit = strrep(strrep(lower(unit), char(181), 'u'), char(956), 'u');
+    % coef is the saturated concentration in ml/l (Garcia and Gordon
+    % combined fit), so saturation (%) = 100 * concentration[ml/l] / coef.
     switch unit
         case 'umol/l'
             oxsat = (2.2414) * oxcon ./ coef;
         case 'ml/l'
-            oxsat = (2.2414/44.659) * oxcon ./ coef;
+            oxsat = 100 * oxcon ./ coef;
         case 'mg/l'
-            oxsat = (1.4276 * 2.2414/44.659) * oxcon ./ coef;
+            % mg/l -> ml/l: divide by the O2 density used for the forward conversion
+            oxsat = (100/1.4276) * oxcon ./ coef;
         otherwise
             RSKerror('O2 concentration channel must be in unit of umol/l, ml/l or mg/l.')
     end
