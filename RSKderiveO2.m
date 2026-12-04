@@ -37,6 +37,10 @@ function RSK = RSKderiveO2(RSK, varargin)
 %               -  unit - Unit of derived O2 concentration. Valid inputs
 %                       include umol/l, ml/l and mg/l. Default is umol/l.
 %                       Only effective when toDerive is concentration.
+%                       The concentration channel has one unit for all
+%                       schedules, so changing its unit while schedules
+%                       not selected still hold concentration values is
+%                       an error; derive for all schedules instead.
 %
 %                 schedules - schedule(s) to derive for. Default is 'all'.
 %                 Can be 'all', 'default', a schedule label string,
@@ -57,7 +61,7 @@ function RSK = RSKderiveO2(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-06-01
+% Last revision: 2026-12-04
 
 
 validToDerive = {'concentration','saturation'};

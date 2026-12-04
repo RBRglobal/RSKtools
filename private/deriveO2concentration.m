@@ -31,7 +31,7 @@ function RSK = deriveO2concentration(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-06-01
+% Last revision: 2026-12-04
 
 
 
@@ -70,6 +70,26 @@ end
 
 channel_list = casttovector(TCol,SCol,O2SCol);
 
+% The concentration channel has one unit for every schedule. Changing it while
+% other schedules keep values in the old unit would mislabel those values.
+unitChanges = false;
+existingCol = o2channelindex(RSK, 'concentration');
+if ~isempty(existingCol)
+    existingUnit = RSK.channels(existingCol).units;
+    unitChanges = ~strcmp(normaliseunit(existingUnit), normaliseunit(unit));
+end
+if unitChanges
+    for sid = setdiff(1:numel(RSK.dataArrays), schedule_list)
+        casts = RSK.dataArrays{sid};
+        for ndx = 1:numel(casts)
+            if size(casts(ndx).values, 2) >= existingCol && any(isfinite(casts(ndx).values(:,existingCol)))
+                RSKerror(sprintf(['O2 concentration is already in %s for schedules not selected here. ' ...
+                    'Derive it in %s for all schedules, or keep %s.'], existingUnit, unit, existingUnit));
+            end
+        end
+    end
+end
+
 k=3;
 for c = O2SCol
     % Reuse the existing concentration channel if present (overwrite in
@@ -79,6 +99,12 @@ for c = O2SCol
         suffix = sum(strncmpi('Dissolved O2',{RSK.channels.longName},12)) + 1;
         RSK = addchannelmetadata(RSK, 'shortName','ddox00','longName', ['Dissolved O2' num2str(suffix)], 'units',unit, 'unitsPlainText',unitPlainText);
         O2CCol = getchannelindex(RSK, ['Dissolved O2' num2str(suffix)]);
+    end
+    % A reused channel keeps its old metadata; relabel it with the unit its
+    % data is about to be written in.
+    if unitChanges
+        [RSK.channels(O2CCol).units] = deal(unit);
+        [RSK.channels(O2CCol).unitsPlainText] = deal(unitPlainText);
     end
     % Fetch the required data for each schedule
     if RSK.scheduleNumber > 1
@@ -110,6 +136,11 @@ end
 
 
 RSK = appendnanchannel(RSK, schedule_list, O2CCol);
+
+%% Nested function - compare units regardless of case and micro sign
+function u = normaliseunit(u)
+    u = lower(strrep(strrep(u, char(181), 'u'), char(956), 'u'));
+end
 
 %% Nested function - derive concentration using Weiss equation
 function oxcon = sat2con_Weiss(oxsat, temp, sal, unit)
