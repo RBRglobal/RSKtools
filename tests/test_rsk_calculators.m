@@ -84,19 +84,34 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
                  0.0015, 15, 0;
                  0.05,  15, 0;
                  40,    15, 0];
-            rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
-            rsk = RSKreaddata(rsk);
-            rsk = RSKderiveseapressure(rsk);
-            [Ccol, Tcol, SPcol] = getchannelindex(rsk, {'Conductivity', 'Temperature', 'Sea Pressure'});
+            rsk = withsurfacesamples(testCase, cases);
             n = size(cases, 1);
-            rsk.data.values(1:n, Ccol) = cases(:, 1);
-            rsk.data.values(1:n, Tcol) = cases(:, 2);
-            rsk.data.values(1:n, SPcol) = 0;
-            rsk.dataArrays{1} = rsk.data;
 
             rsk = RSKderivesalinity(rsk);
 
             S = rsk.data.values(:, getchannelindex(rsk, 'Salinity'));
+            testCase.verifyEqual(double(isnan(S(1:n))), cases(:, 3));
+            testCase.verifyTrue(all(S(isfinite(S)) > 0));
+        end
+
+        function test_derivesalinity_seawater_is_nan_where_not_positive(testCase)
+        % The EOS-80 path (SEAWATER sw_salt) has no Hill extension: negative
+        % conductivity gives a complex salinity, and C = 0 gives about -0.002
+        % at 0 degC but +0.008 at 15 degC. Non-positive and complex values
+        % are NaN, and the result stays real.
+            testCase.assumeTrue(exist('sw_salt', 'file') == 2, 'SEAWATER toolbox is not on the path');
+            cases = [ ... % conductivity mS/cm, temperature degC, salinity is NaN
+                -0.001, 15, 1;
+                 0,      0, 1;
+                 0,     15, 0;
+                 40,    15, 0];
+            rsk = withsurfacesamples(testCase, cases);
+            n = size(cases, 1);
+
+            rsk = RSKderivesalinity(rsk, 'seawaterLibrary', 'seawater');
+
+            S = rsk.data.values(:, getchannelindex(rsk, 'Salinity'));
+            testCase.verifyTrue(isreal(S));
             testCase.verifyEqual(double(isnan(S(1:n))), cases(:, 3));
             testCase.verifyTrue(all(S(isfinite(S)) > 0));
         end
@@ -502,4 +517,19 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
         end
 
     end
+end
+
+
+function rsk = withsurfacesamples(testCase, cases)
+% Open the test file and overwrite its first samples with the given
+% conductivity (column 1) and temperature (column 2) at zero sea pressure.
+    rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+    rsk = RSKreaddata(rsk);
+    rsk = RSKderiveseapressure(rsk);
+    [Ccol, Tcol, SPcol] = getchannelindex(rsk, {'Conductivity', 'Temperature', 'Sea Pressure'});
+    n = size(cases, 1);
+    rsk.data.values(1:n, Ccol) = cases(:, 1);
+    rsk.data.values(1:n, Tcol) = cases(:, 2);
+    rsk.data.values(1:n, SPcol) = 0;
+    rsk.dataArrays{1} = rsk.data;
 end
