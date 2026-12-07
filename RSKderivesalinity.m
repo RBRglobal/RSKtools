@@ -11,6 +11,10 @@ function RSK = RSKderivesalinity(RSK,varargin)
 % and the channel list is updated. If salinity is already in the RSK
 % data structure (i.e., from Ruskin), it will be overwritten.
 %
+% Salinity is NaN where it is not positive: conductivity at or near zero
+% (e.g. the instrument is out of the water) has no meaningful salinity,
+% and NaN keeps those samples out of anything derived from salinity.
+%
 % Sea pressure dependency: if the Sea Pressure channel is absent, it is
 % auto-derived via RSKderiveseapressure using the default atmospheric
 % pressure (10.1325 dbar) and a warning is issued. If the Sea Pressure
@@ -47,7 +51,7 @@ function RSK = RSKderivesalinity(RSK,varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-06-01
+% Last revision: 2026-12-07
 
 
 rsksettings = RSKsettings;
@@ -99,6 +103,11 @@ for i = 1:numel(data_list)
         else
             salinity = sw_salt(C/sw_c3515, T, SP);
         end
+        % Conductivity at the sensor's noise floor gives a salinity at or
+        % below zero, which GSW-Matlab returns as 0 rather than NaN (and
+        % sw_salt can return as complex for negative conductivity).
+        salinity(imag(salinity) ~= 0 | ~(real(salinity) > 0)) = NaN;
+        salinity = real(salinity);
 
         RSK.dataArrays{scheduleId}(ndx).values(:, Scol) = salinity;
     end

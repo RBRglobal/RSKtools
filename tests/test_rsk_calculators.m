@@ -72,6 +72,35 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
             testCase.verifyEqual(rskValues(mask), mValues(mask), 'AbsTol', 1e-6);
         end
 
+        function test_derivesalinity_is_nan_where_not_positive(testCase)
+        % Conductivity at the noise floor (instrument out of the water) has no
+        % meaningful salinity. Values chosen around where PSS-78 with the Hill
+        % extension crosses zero: at 0 degC, C = 0 gives exactly 0; at 15 degC,
+        % C = 0.001 mS/cm gives a negative value and C = 0.0015 a positive one.
+            cases = [ ... % conductivity mS/cm, temperature degC, salinity is NaN
+                -0.001, 15, 1;
+                 0,      0, 1;
+                 0.001, 15, 1;
+                 0.0015, 15, 0;
+                 0.05,  15, 0;
+                 40,    15, 0];
+            rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+            rsk = RSKreaddata(rsk);
+            rsk = RSKderiveseapressure(rsk);
+            [Ccol, Tcol, SPcol] = getchannelindex(rsk, {'Conductivity', 'Temperature', 'Sea Pressure'});
+            n = size(cases, 1);
+            rsk.data.values(1:n, Ccol) = cases(:, 1);
+            rsk.data.values(1:n, Tcol) = cases(:, 2);
+            rsk.data.values(1:n, SPcol) = 0;
+            rsk.dataArrays{1} = rsk.data;
+
+            rsk = RSKderivesalinity(rsk);
+
+            S = rsk.data.values(:, getchannelindex(rsk, 'Salinity'));
+            testCase.verifyEqual(double(isnan(S(1:n))), cases(:, 3));
+            testCase.verifyTrue(all(S(isfinite(S)) > 0));
+        end
+
         function test_derivedepth(testCase)
             rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
             rsk = RSKreaddata(rsk);
