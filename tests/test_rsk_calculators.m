@@ -307,6 +307,43 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
             testCase.verifyEqual(rskSat(mask), mSat(mask), 'AbsTol', 1e-1);
         end
 
+        function test_deriveO2_saturation_from_saturated_water_is_100_percent(testCase)
+        % Independent reference: Garcia & Gordon (1992) solubility from GSW,
+        % in umol/kg, converted to each concentration unit. Water holding
+        % exactly that concentration is at 100 % saturation, whatever the unit.
+            umolPerMl = 44.659;  % same factors as RSKderiveO2 'concentration'
+            mgPerMl = 1.4276;
+            units = {'umol/l', 'ml/l', 'mg/l'};
+            perMl = [umolPerMl, 1, mgPerMl];
+            for k = 1:numel(units)
+                rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+                rsk = RSKreaddata(rsk);
+                rsk = RSKderivesalinity(rsk);
+                T = rsk.data.values(:, getchannelindex(rsk, 'Temperature'));
+                S = rsk.data.values(:, getchannelindex(rsk, 'Salinity'));
+                % Solubility is defined at the surface, so in-situ T and a
+                % surface density are close enough for a 1 % check.
+                SA = gsw_SR_from_SP(S);
+                density = gsw_rho(SA, gsw_CT_from_t(SA, T, 0), 0);
+                saturated = gsw_O2sol_SP_pt(S, T) .* density / 1000 / umolPerMl * perMl(k);
+
+                % Creates the concentration channel in this unit, then
+                % replaces its values with the saturated concentration.
+                rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', units{k});
+                concIdx = getchannelindex(rsk, 'Dissolved O22');
+                rsk.dataArrays{1}.values(:, concIdx) = saturated;
+                rsk.data = rsk.dataArrays{1};
+
+                rsk = RSKderiveO2(rsk, 'toDerive', 'saturation');
+
+                result = rsk.data.values(:, getchannelindex(rsk, 'Dissolved O2'));
+                mask = isfinite(result) & isfinite(saturated);
+                testCase.verifyGreaterThan(sum(mask), 10000);
+                testCase.verifyEqual(result(mask), 100 * ones(sum(mask), 1), 'RelTol', 1e-2, ...
+                    sprintf('saturation from %s', units{k}));
+            end
+        end
+
         function test_deriveAPT(testCase)
             rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.APT_RSK));
             rsk = RSKreaddata(rsk);
