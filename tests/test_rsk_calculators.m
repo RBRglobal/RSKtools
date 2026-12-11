@@ -307,6 +307,77 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
             testCase.verifyEqual(rskSat(mask), mSat(mask), 'AbsTol', 1e-1);
         end
 
+        function test_deriveO2_concentration_rederived_updates_unit(testCase)
+        % Re-deriving concentration in another unit must relabel the existing
+        % channel, or a saturation derived from it uses the wrong unit factor.
+            pairs = {'umol/l', 'ml/l'; 'ml/l', 'mg/l'; 'mg/l', 'umol/l'};
+            for k = 1:size(pairs, 1)
+                rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+                rsk = RSKreaddata(rsk);
+                rsk = RSKderivesalinity(rsk);
+                rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', pairs{k, 1});
+                rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', pairs{k, 2});
+                c = getchannelindex(rsk, 'Dissolved O22');
+                testCase.verifyEqual(rsk.channels(c).units, pairs{k, 2}, ...
+                    sprintf('%s then %s', pairs{k, 1}, pairs{k, 2}));
+            end
+
+            rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+            rsk = RSKreaddata(rsk);
+            rsk = RSKderivesalinity(rsk);
+            satIdx = getchannelindex(rsk, 'Dissolved O2');
+            measured = rsk.data.values(:, satIdx);
+            rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', 'ml/l');
+            rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', 'umol/l');
+
+            rsk = RSKderiveO2(rsk, 'toDerive', 'saturation');
+
+            % Same round-trip tolerance as test_deriveO2 (Weiss there, Garcia
+            % and Gordon back).
+            derived = rsk.data.values(:, satIdx);
+            mask = isfinite(measured) & isfinite(derived);
+            testCase.verifyGreaterThan(sum(mask), 10000);
+            testCase.verifyEqual(derived(mask), measured(mask), 'AbsTol', 1e-1);
+        end
+
+        function test_deriveO2_concentration_unit_change_needs_every_schedule(testCase)
+        % The channel has one unit for all schedules, so changing it for some
+        % schedules only would leave the others' values mislabelled.
+            rsk = RSKopen(fullfile(testCase.RSK_DIR, 'v300', 'ful_cont_3.0.0_profiling.rsk'));
+            rsk = RSKreaddata(rsk);
+            rsk = RSKderiveseapressure(rsk);
+            rsk = RSKderivesalinity(rsk);
+            % This fixture's measured saturation is empty; any value will do.
+            satIdx = getchannelindex(rsk, 'Dissolved O22');
+            for sid = 1:numel(rsk.dataArrays)
+                for ndx = 1:numel(rsk.dataArrays{sid})
+                    rsk.dataArrays{sid}(ndx).values(:, satIdx) = 90;
+                end
+            end
+            rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', 'umol/l');
+            conIdx = getchannelindex(rsk, 'Dissolved O2');
+            labels = {rsk.schedules.label};
+            before = cellfun(@(d) d(1).values(:, conIdx), rsk.dataArrays, 'UniformOutput', false);
+            testCase.verifyTrue(all(cellfun(@(b) any(isfinite(b)), before)));
+
+            unitBefore = rsk.channels(conIdx).units;
+            message = '';
+            try
+                RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', 'ml/l', 'schedules', labels{2});
+            catch e
+                message = e.message;
+            end
+            testCase.verifySubstring(message, 'not selected', ...
+                'A unit change for one schedule only must be refused.');
+
+            % The same unit for one schedule, or a new unit for all, is fine.
+            rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', 'umol/l', 'schedules', labels{2});
+            % Same unit: the file's own spelling of the label is kept.
+            testCase.verifyEqual(rsk.channels(conIdx).units, unitBefore);
+            rsk = RSKderiveO2(rsk, 'toDerive', 'concentration', 'unit', 'ml/l');
+            testCase.verifyEqual(rsk.channels(conIdx).units, 'ml/l');
+        end
+
         function test_deriveAPT(testCase)
             rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.APT_RSK));
             rsk = RSKreaddata(rsk);
