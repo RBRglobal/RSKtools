@@ -249,6 +249,62 @@ classdef test_rsk_post_processors < matlab.unittest.TestCase
             testCase.compareProfiles(rsk, mRSK, 1e-2, 'correctTM');
         end
 
+        function test_correctTM_uses_actual_sampling_rate(testCase)
+        % Lueck & Picklo (1990) recursive filter, written out independently:
+        % a = 4 fn alpha / beta / (1 + 4 fn / beta), b = 1 - 2 a / alpha, with
+        % fn the Nyquist frequency. Fast rates are whole Hz stored as a period
+        % rounded to the ms (6 Hz -> 167 ms); slow periods are exact.
+            alpha = 0.04; beta = 0.1; gamma = 1;
+            periodMs = [63, 167, 1500, 2000, 3000, 10000];
+            fsExpected = [16, 6, 1/1.5, 0.5, 1/3, 0.1];
+            for k = 1:numel(periodMs)
+                rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+                rsk = RSKreadprofiles(rsk, 'profile', 1, 'direction', 'down');
+                mode = lower(rsk.schedules(1).mode);
+                rsk.(mode)(1).samplingPeriod = periodMs(k);
+                Tcol = getchannelindex(rsk, 'Temperature');
+                Ccol = getchannelindex(rsk, 'Conductivity');
+                T = rsk.data(1).values(:, Tcol);
+                before = rsk.data(1).values(:, Ccol);
+
+                rsk = RSKcorrectTM(rsk, 'alpha', alpha, 'beta', beta, 'gamma', gamma);
+
+                fn = fsExpected(k) / 2;
+                a = 4 * fn * alpha / beta / (1 + 4 * fn / beta);
+                b = 1 - 2 * a / alpha;
+                expected = zeros(size(T));
+                for i = 2:numel(T)
+                    expected(i) = -b * expected(i-1) + gamma * a * (T(i) - T(i-1));
+                end
+                applied = rsk.data(1).values(:, Ccol) - before;
+                testCase.verifyTrue(all(isfinite(T)));
+                testCase.verifyGreaterThan(max(abs(expected)), 0);
+                testCase.verifyEqual(applied, expected, 'AbsTol', 1e-12, 'RelTol', 1e-9, ...
+                    sprintf('samplingPeriod %d ms', periodMs(k)));
+            end
+        end
+
+        function test_correctTM_too_slow_sampling_is_skipped_with_warning(testCase)
+        % At a period of 2/beta or more the filter's pole is no longer
+        % positive and its correction flips sign every sample.
+            beta = 0.1;
+            for periodMs = [20000, 60000]
+                rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+                rsk = RSKreadprofiles(rsk, 'profile', 1, 'direction', 'down');
+                mode = lower(rsk.schedules(1).mode);
+                rsk.(mode)(1).samplingPeriod = periodMs;
+                Ccol = getchannelindex(rsk, 'Conductivity');
+                before = rsk.data(1).values(:, Ccol);
+                logBefore = rsk.log;
+
+                out = evalc('rsk = RSKcorrectTM(rsk, ''alpha'', 0.04, ''beta'', beta);');
+
+                testCase.verifySubstring(out, 'not corrected');
+                testCase.verifyEqual(rsk.data(1).values(:, Ccol), before);
+                testCase.verifyEqual(rsk.log, logBefore);
+            end
+        end
+
         %% ----- RSKcorrecttau test -----
 
         function test_correcttau(testCase)

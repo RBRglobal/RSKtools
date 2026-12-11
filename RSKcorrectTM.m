@@ -14,6 +14,12 @@ function RSK = RSKcorrectTM(RSK, varargin)
 % density in the form of sharp spikes and even a bias under certain
 % conditions.
 %
+% The filter uses the nominal whole-Hz rate for standard fast sampling (a
+% period stored as 167 ms is 6 Hz) and the actual rate otherwise. It needs
+% a sampling period shorter than 2/beta seconds (20 s for beta = 0.1): at
+% 2/beta or slower its correction alternates in sign from sample to
+% sample, so conductivity is left unchanged and a warning is displayed.
+%
 % References:
 %    Lueck, R. G., 1990: Thermal inertia of conductivity cells: Theory.  
 %           J. Atmos. Oceanic Technol., 7, pp. 741 - 755.
@@ -62,7 +68,7 @@ function RSK = RSKcorrectTM(RSK, varargin)
 % Author: RBR Ltd. Ottawa ON, Canada
 % email: support@rbr-global.com
 % Website: www.rbr-global.com
-% Last revision: 2026-06-01
+% Last revision: 2026-12-04
 
 
 validDirections = {'down', 'up', 'both'};
@@ -103,7 +109,14 @@ if isempty(beta)
     return
 end
 
-fs = round(1/readsamplingperiod(RSK,scheduleId));
+fs = thermalmasssamplingrate(readsamplingperiod(RSK,scheduleId));
+if 2*fs <= beta
+    % The discrete filter's pole, (2 fs - beta) / (2 fs + beta), is no
+    % longer positive: the correction would flip sign every sample.
+    RSKwarning(sprintf(['RSKcorrectTM: sampling period of %g s is too slow for beta = %g s^-1 ' ...
+        '(needs less than %g s); conductivity was not corrected.'], 1/fs, beta, 2/beta));
+    return
+end
 a = 4*fs/2*alpha/beta * 1/(1 + 4*fs/2/beta);
 b = 1 - 2*a/alpha;
 
@@ -135,6 +148,19 @@ logentry = ['Thermal mass correction applied to conductivity' scheduletag(RSK, s
 RSK = RSKappendtolog(RSK, logentry);
     
 %% Nested Functions
+function rate = thermalmasssamplingrate(samplingPeriod)
+% Sampling rate in Hz for the thermal-mass filter. Fast rates are whole Hz
+% but stored as a period rounded to the ms (6 Hz -> 167 ms), so a period
+% that is a whole-Hz rate rounded to the ms maps back to that rate. Any
+% other period (e.g. 1.5 s, 2 s) is used as is: rounding a slow rate to
+% whole Hz would give 1 Hz or 0 Hz.
+    rate = 1/samplingPeriod;
+    wholeHz = round(rate);
+    if wholeHz >= 1 && abs(1000/wholeHz - samplingPeriod*1000) <= 0.5 + 1e-9
+        rate = wholeHz;
+    end
+end
+
 function Ccor = correctTM(T, intime, a, b, gamma)  
     ind = isfinite(T);   
     T_itp = interp1(intime(ind),T(ind),intime,'linear','extrap');        
