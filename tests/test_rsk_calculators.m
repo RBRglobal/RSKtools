@@ -38,6 +38,26 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
 
             values = mRSK.data.values(:, idx);
         end
+
+        function ss = soundspeedFor(rsk, S, T, SP, algorithm)
+        % soundspeedFor - Derive the speed of sound for given S, T and SP.
+        %
+        % Replaces the first cast's samples with the given salinity,
+        % temperature and sea pressure, then derives the speed of sound
+        % through the public function.
+
+            n = numel(S);
+            data = rsk.dataArrays{1}(1);
+            data.tstamp = data.tstamp(1:n);
+            data.values = data.values(1:n, :);
+            data.values(:, getchannelindex(rsk, 'Salinity')) = S(:);
+            data.values(:, getchannelindex(rsk, 'Temperature')) = T(:);
+            data.values(:, getchannelindex(rsk, 'Sea Pressure')) = SP(:);
+            rsk.dataArrays{1} = data;
+            rsk.data = data;
+            rsk = RSKderivesoundspeed(rsk, 'soundSpeedAlgorithm', algorithm);
+            ss = rsk.dataArrays{1}(1).values(:, getchannelindex(rsk, 'Speed of Sound'));
+        end
     end
 
     methods (Test)
@@ -186,6 +206,52 @@ classdef test_rsk_calculators < matlab.unittest.TestCase
             mask = ~isnan(mValues) & ~isnan(rskValues);
             testCase.verifyGreaterThan(sum(mask), 10000);
             testCase.verifyEqual(rskValues(mask), mValues(mask), 'AbsTol', 1e-6);
+        end
+
+        function test_derivesoundspeed_wilson_reference(testCase)
+            % Reference values come from Wilson's original equation, with
+            % pressure in kg/cm^2 (1 dbar = 10 / 98.0665 kg/cm^2) and the same
+            % ITS-90 to IPTS-68 temperature conversion. The code uses the same
+            % equation rescaled to MPa, so the two agree only to the rounding of
+            % the rescaled coefficients (< 1e-4 m/s). At salinity 35 near the
+            % surface the salinity and pressure terms vanish, so check fresh,
+            % brackish and Mediterranean water at depth as well.
+            rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+            rsk = RSKreaddata(rsk);
+            rsk = RSKderiveseapressure(rsk);
+            rsk = RSKderivesalinity(rsk);
+
+            % salinity, temperature degC ITS-90, sea pressure dbar, sound speed m/s
+            reference = [
+                 0.0, 20.0,    0.0, 1482.9812;
+                 0.0,  0.0,    0.0, 1402.2831;
+                 7.0, 10.0,  100.0, 1457.1682;
+                20.0, 25.0,  500.0, 1526.4617;
+                35.0, 10.0,    0.0, 1490.2359;
+                35.0,  5.0, 1000.0, 1487.2290;
+                35.0,  2.0, 4000.0, 1525.0842;
+                34.7,  1.5, 6000.0, 1557.3550;
+                38.5, 13.9, 3000.0, 1557.4820;
+                40.0, 30.0, 8000.0, 1683.7186];
+
+            ss = testCase.soundspeedFor(rsk, reference(:,1), reference(:,2), ...
+                reference(:,3), 'Wilson');
+            testCase.verifyEqual(ss, reference(:,4), 'AbsTol', 1e-3);
+        end
+
+        function test_derivesoundspeed_wilson_matches_unesco(testCase)
+            % Wilson and UNESCO (Chen and Millero) are separate fits to sound
+            % speed in seawater and stay within 1.5 m/s of each other over
+            % salinity 0-40, 0-30 degC and 0-8000 dbar.
+            rsk = RSKopen(fullfile(testCase.RSK_DIR, testCase.MATLAB_RSK));
+            rsk = RSKreaddata(rsk);
+            rsk = RSKderiveseapressure(rsk);
+            rsk = RSKderivesalinity(rsk);
+
+            [S, T, SP] = ndgrid(linspace(0, 40, 9), linspace(0, 30, 7), linspace(0, 8000, 9));
+            wilson = testCase.soundspeedFor(rsk, S, T, SP, 'Wilson');
+            unesco = testCase.soundspeedFor(rsk, S, T, SP, 'UNESCO');
+            testCase.verifyLessThan(max(abs(wilson - unesco)), 1.5);
         end
 
         function test_derivebuoyancy(testCase)
